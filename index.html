@@ -59,8 +59,8 @@
   /* Eval bar */
   .evalbar { width: 26px; flex: none; position: relative; border-radius: 3px; overflow: hidden; background: #403d39; visibility: hidden; }
   .review-on .evalbar { visibility: visible; }
-  .evalbar .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #fff; transition: height .35s ease; }
-  .evalbar.flipped .fill { top: 0; bottom: auto; }
+  .evalbar .fill { position: absolute; left: 0; right: 0; inset-block: 0; background: #fff; transform-origin: bottom; transform: scaleY(.5); transition: transform .35s ease; }
+  .evalbar.flipped .fill { transform-origin: top; }
   .evalbar .num { position: absolute; left: 0; right: 0; text-align: center; font-size: 10px; font-weight: 700; z-index: 1; }
   .evalbar .num.bottom { bottom: 4px; color: #403d39; } .evalbar .num.top { top: 4px; color: #fff; }
 
@@ -146,12 +146,12 @@
   button:hover:not(:disabled), select:hover { background: var(--hover); color: var(--text); }
   button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 0 #2a2926; }
   select { width: 100%; min-width: 0; box-shadow: none; font-weight: 500; }
-  button.primary { background: var(--accent); color: #fff; box-shadow: 0 4px 0 0 var(--accent-shadow); }
-  button.primary:hover:not(:disabled) { background: var(--accent-hi); }
+  button.primary { background: var(--accent); color: var(--frame); box-shadow: 0 4px 0 0 var(--accent-shadow); }
+  button.primary:hover:not(:disabled) { background: var(--accent-hi); color: var(--frame); }
   button.primary:active:not(:disabled) { box-shadow: 0 1px 0 0 var(--accent-shadow); }
   button.big { font-size: 1.35rem; font-weight: 800; padding: 14px; width: 100%; border-radius: 10px; }
   button.danger { color: var(--danger); }
-  button.danger.armed { background: var(--danger); color: #fff; }
+  button.danger.armed, button.danger.armed:hover:not(:disabled) { background: var(--danger); color: #141311; }
   button:disabled { opacity: .45; cursor: default; }
   .link { background: transparent; box-shadow: none; color: var(--muted); padding: 4px 6px; font-size: .85rem; }
   .link:hover:not(:disabled) { background: transparent; color: var(--text); text-decoration: underline; }
@@ -165,7 +165,7 @@
   .moves { font-size: .9rem; display: grid; grid-template-columns: 40px 1fr 1fr; row-gap: 0; }
   .moves .n { color: var(--muted); padding: 5px 0 5px 4px; }
   .moves > span:nth-child(6n+1), .moves > span:nth-child(6n+2), .moves > span:nth-child(6n+3) { background: rgba(255,255,255,.025); }
-  .moves > span { display: flex; align-items: center; }
+  .moves > span:not(.empty) { display: flex; align-items: center; }
   .mv { display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px; border-radius: 3px; font-weight: 600; color: var(--text-2); }
   .review-on .mv, .moves .mv { cursor: pointer; }
   .mv:hover { background: var(--panel-3); }
@@ -173,22 +173,25 @@
   .mv svg { width: 16px; height: 16px; flex: none; }
   .moves .empty { grid-column: 1 / -1; color: var(--muted); font-size: .88rem; padding: 6px 4px; }
   .var { grid-column: 1 / -1; margin: 2px 0 4px 18px; padding: 4px 6px; border-left: 3px solid var(--accent); background: var(--panel-2);
-    border-radius: 0 6px 6px 0; font-size: .85rem; line-height: 1.8; display: block !important; }
+    border-radius: 0 6px 6px 0; font-size: .85rem; line-height: 1.8; }
   .var .vn { color: var(--muted); margin-left: 2px; }
   .vdel { padding: 0 6px; margin-left: 4px; font-size: .8rem; line-height: 1.4; background: transparent; box-shadow: none; }
-  .tag { display: inline-block; font-size: .7rem; padding: 1px 6px; border-radius: 4px; background: var(--accent); color: #fff; vertical-align: 1px; }
+  .tag { display: inline-block; font-size: .7rem; padding: 1px 6px; border-radius: 4px; background: var(--accent); color: var(--frame); vertical-align: 1px; }
 
   .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: none; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
   .modal.open { display: flex; }
   .modal .box { background: var(--panel); border-radius: 10px; padding: 22px; text-align: center; max-width: 380px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
   .modal .box .row > button { flex: 1 1 100%; }
-  .promo { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
-  .promo button { width: 72px; height: 72px; padding: 4px; background: #d5d2cb; flex: none; }
+  .promo { display: grid; grid-template-columns: repeat(4, minmax(0, 72px)); justify-content: center; gap: 8px; margin-top: 10px; }
+  .promo button { width: 100%; aspect-ratio: 1; padding: 4px; background: #d5d2cb; }
   .promo svg { width: 100%; height: 100%; }
 
   /* Review */
   .progress { height: 4px; background: var(--panel-3); border-radius: 2px; overflow: hidden; margin: 6px 0 4px; }
-  .progress > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  .progress > div { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .2s; }
+  @media (prefers-reduced-motion: reduce) {
+    .evalbar .fill, .progress > div { transition: none; }
+  }
   .rv-status { font-size: .8rem; color: var(--muted); }
   .coach { flex: none; display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px 10px; border-bottom: 1px solid var(--line); }
   .coach .face { width: 52px; height: 52px; flex: none; border-radius: 50%; background: var(--panel-3); display: flex; align-items: center; justify-content: center; }
@@ -202,13 +205,14 @@
   .bubble .sub { margin-top: 4px; color: #4b4847; }
   .bubble .line { margin-top: 6px; font-size: .8rem; color: #6f6a65; }
   .graph { width: 100%; height: 76px; display: block; border-radius: 4px; cursor: pointer; margin-bottom: 14px; }
-  .sumtab { display: grid; grid-template-columns: 1fr 86px 34px 86px; gap: 5px 0; align-items: center; font-size: .95rem; }
+  .sumtab { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, min(25%, 86px)) 24px minmax(0, min(25%, 86px)); gap: 5px 0; align-items: center; font-size: .95rem; }
   .sumtab .hd { font-size: .82rem; font-weight: 700; color: var(--text-2); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sumtab .lbl { font-weight: 600; color: var(--text-2); }
+  .sumtab .rating-help { background: transparent; padding: 0; box-shadow: none; text-align: left; text-decoration: underline dotted; }
   .sumtab .v { text-align: center; font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
   .sumtab .ic { display: flex; justify-content: center; }
   .sumtab .ic svg { width: 24px; height: 24px; }
-  .sumtab .box { justify-self: center; min-width: 74px; text-align: center; font-weight: 800; font-size: 1.15rem; padding: 7px 8px; border-radius: 5px; background: #fff; color: #312e2b; }
+  .sumtab .box { justify-self: center; width: min(100%, 74px); text-align: center; font-weight: 800; font-size: 1.15rem; padding: 7px 8px; border-radius: 5px; background: #fff; color: #312e2b; }
   .sumtab .box.b { background: var(--panel-2); color: #fff; }
   .sumtab .sep { grid-column: 1 / -1; height: 1px; background: var(--line); margin: 6px 0; }
   .sumtab .avatar { justify-self: center; width: 54px; height: 54px; }
@@ -224,7 +228,7 @@
   .game .g-main span { font-size: .78rem; color: var(--muted); }
   .game .g-btns { display: flex; gap: 6px; flex: none; }
   .game .g-btns button { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
-  .game .g-btns button.danger.armed { background: var(--danger); color: #fff; }
+  .game .g-btns button.danger.armed { background: var(--danger); color: #141311; }
   .games-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
   .games-head .section { flex: 1; margin: 0; }
   .games-head select { width: auto; padding: 6px 10px; font-size: .82rem; }
@@ -323,9 +327,11 @@
       </form>
       <div class="coach"><div class="face" id="coachFace"></div><div class="bubble" id="comment"></div></div>
       <div class="pane-body" id="rvBody">
+        <div id="importSaveNotice" hidden><span role="status" id="importSaveMessage"></span> <button id="retryImportSave" hidden>Retry</button></div>
         <div id="rvSummary">
           <svg class="graph" id="graph" viewBox="0 0 300 76" preserveAspectRatio="none"></svg>
           <div class="sumtab" id="sumtab"></div>
+          <div id="ratingHelp" popover>This estimates each player’s performance in this game from their move accuracy.</div>
           <div style="margin-top:14px">
             <div class="rv-status" id="reviewProgressText"></div>
             <div class="progress"><div id="reviewProgress"></div></div>
@@ -355,7 +361,7 @@
 
     <section class="pane" id="pane-import">
       <div class="pane-body">
-        <p class="hint">Paste a PGN from chess.com or lichess to review it. Games from chess.com keep chess.com's own opening book. Every imported game is saved under My games.</p>
+        <p class="hint">Paste a PGN from chess.com or lichess to review it. Games from chess.com keep chess.com's own opening book.</p>
         <textarea id="pgnInput" spellcheck="false" placeholder="[Event &quot;Live Chess&quot;]&#10;...&#10;1. e4 e5 2. Nf3 ..."></textarea>
         <p class="err" id="pgnError" hidden></p>
 
@@ -384,7 +390,6 @@
 
 <div class="modal" id="endModal">
   <div class="box">
-    <div style="font-size:2.4rem" id="endEmoji">🏆</div>
     <h2 id="endTitle" style="margin:6px 0"></h2>
     <p id="endText" style="color:var(--muted)"></p>
     <div class="row" style="justify-content:center">
@@ -850,6 +855,9 @@
     history = []; sans = []; ucis = [];
     selected = null; endShown = false; resigned = null; review = null; liveView = null; imported = null; savedId = null;
     $('saveBar').hidden = true;
+    $('importSaveNotice').hidden = true;
+    $('savePgn').disabled = false;
+    $('retryImportSave').onclick = null;
     closeModal('endModal'); closeModal('promoModal');
     myColor = side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : side;
     flipped = opponent === 'bot' && myColor === 'b';
@@ -1288,10 +1296,10 @@
     return out.join(' ');
   }
 
-  // Expected-points loss of each main-line move, for the summary's "turning point".
+  // Expected-points loss of each main-line move, for the summary.
   function worstMove() {
     let w = -1;
-    review.cls.forEach((x, k) => { if (x && x.counted && x.loss >= 10 && (w < 0 || x.loss > review.cls[w].loss)) w = k; });
+    review.cls.forEach((x, k) => { if (x && x.counted && (w < 0 || x.loss > review.cls[w].loss)) w = k; });
     return w;
   }
   function graphSVG(pts, n, H, kx = 1, ky = 1) {
@@ -1322,7 +1330,7 @@
     $('footSummary').hidden = steps; $('footSteps').hidden = !steps;
     $('rvBack').style.visibility = steps ? 'visible' : 'hidden';
     const frac = review.done >= n ? 1 : review.searchTotal ? Math.min(review.searches / review.searchTotal, (n - 1) / n) : review.done / n;
-    $('reviewProgress').style.width = (100 * frac) + '%';
+    $('reviewProgress').style.transform = `scaleX(${frac})`;
     const p = deepStockfish.progress;
     $('reviewProgressText').textContent = review.loading
       ? (p && p.total ? `Downloading full Stockfish… ${Math.floor(100 * p.percent)}% of ${Math.round(p.total / 1e6)} MB${p.etaText ? ', ' + p.etaText + ' left' : ''}`
@@ -1361,7 +1369,7 @@
       }
       const rt = (c) => (stats[c].rating === null ? '–' : stats[c].rating);
       const rtip = `Needs at least ${RS.MIN_MOVES_FOR_RATING} non-book moves`;
-      h += `<span class="sep"></span><span class="lbl">Game Rating</span><span class="box"${stats.w.rating === null ? ` title="${rtip}"` : ''}>${rt('w')}</span><span></span>` +
+      h += `<span class="sep"></span><button class="lbl rating-help" popovertarget="ratingHelp">Estimated game rating</button><span class="box"${stats.w.rating === null ? ` title="${rtip}"` : ''}>${rt('w')}</span><span></span>` +
         `<span class="box b"${stats.b.rating === null ? ` title="${rtip}"` : ''}>${rt('b')}</span>`;
       $('sumtab').innerHTML = h;
     }
@@ -1380,8 +1388,14 @@
         const gs = E.status(game), w = worstMove();
         const res = resigned ? `${NAMES[other(resigned)]} won by resignation.` : gs.result === 'checkmate' ? `${NAMES[gs.winner]} won by checkmate.`
           : gs.over ? `The game was drawn by ${drawReason(gs.result)}.` : '';
-        const turn = w >= 0 ? ` The turning point was <b>${moveNo(w)}${sans[w]}</b>, a ${CLS[review.cls[w].c].label.toLowerCase()}.` : ' Both sides kept the game under control.';
-        txt = (res + turn).trim();
+        let summary = '';
+        if (moves.length && moves.every((m) => m && m.c === 'book')) summary = 'All moves were in the opening book.';
+        else if (w >= 0) {
+          const loss = review.cls[w].loss;
+          summary = loss > 0 ? `The largest drop in expected points was ${loss < 0.1 ? 'less than 0.1' : loss.toFixed(1)} on <b>${moveNo(w)}${sans[w]}</b>.`
+            : 'No non-book move lost expected points.';
+        }
+        txt = (res + ' ' + summary).trim();
       }
       cm.innerHTML = `<div>${txt}</div>`;
     } else if (!mv) cm.innerHTML = `<div class="head">Starting position${chip}</div>${line}`;
@@ -1401,7 +1415,7 @@
     // Eval bar (White's share fills from White's side of the board)
     $('evalbar').classList.toggle('flipped', flipped);
     if (ev !== null) {
-      $('evalfill').style.height = Math.max(3, Math.min(97, winPct(ev))) + '%';
+      $('evalfill').style.transform = `scaleY(${Math.max(3, Math.min(97, winPct(ev))) / 100})`;
       const num = $('evalnum');
       num.textContent = fmtEval(ev).replace('+', '');
       num.className = 'num ' + ((ev >= 0) !== flipped ? 'bottom' : 'top');
@@ -1636,6 +1650,7 @@
         await GameDB.save(gameRecord(savedId, pgn, parsed, imported ? 'pgn' : 'played', name));
       }
       $('saveBar').hidden = true;
+      $('importSaveNotice').hidden = true;
       renderGames();
     } catch (err) {
       $('saveName').setCustomValidity('Could not save: ' + (err.message || 'browser storage unavailable'));
@@ -1656,12 +1671,31 @@
   }
   async function saveGame(pgn, parsed, source) {
     // Re-reviewing the same game (twice, or after loading it from the list) doesn't save a copy.
-    let rows;
-    try { rows = await GameDB.list(); } catch (e) { return; }
-    const dup = rows.find((r) => r.pgn.trim() === pgn.trim());
-    if (dup) { savedId = dup.id; return; }
-    savedId = newId();
-    GameDB.save(gameRecord(savedId, pgn, parsed, source)).then(renderGames).catch(() => {});
+    const retry = $('retryImportSave');
+    retry.hidden = true;
+    $('savePgn').disabled = true;
+    $('importSaveNotice').hidden = true;
+    try {
+      const rows = await GameDB.list();
+      const dup = rows.find((r) => r.pgn.trim() === pgn.trim());
+      const id = dup ? dup.id : newId();
+      if (!dup) {
+        await GameDB.save(gameRecord(id, pgn, parsed, source));
+        // save() resolves on the put request. A subsequent read verifies the committed record.
+        if (!await GameDB.get(id)) throw new Error('Save did not persist');
+      }
+      if (imported !== parsed.tags) return;
+      savedId = id;
+      $('importSaveMessage').textContent = 'Game saved under My games.';
+      renderGames();
+    } catch (e) {
+      if (imported !== parsed.tags) return;
+      $('importSaveMessage').textContent = 'Game opened. Couldn’t save it on this device.';
+      retry.onclick = () => saveGame(pgn, parsed, source);
+      retry.hidden = false;
+    }
+    $('savePgn').disabled = false;
+    $('importSaveNotice').hidden = false;
   }
   const fmtWhen = (t) => new Date(t).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   async function renderGames() {
@@ -1715,7 +1749,6 @@
     return { stalemate: 'stalemate', fifty: 'the 50-move rule', repetition: 'threefold repetition', material: 'insufficient material' }[r];
   }
   function showEnd(st) {
-    $('endEmoji').textContent = st.winner ? (st.winner === 'w' ? '🤍🏆' : '🖤🏆') : '🤝';
     $('endTitle').textContent = st.winner ? `${NAMES[st.winner]} wins!` : 'Draw';
     $('endText').textContent = st.result === 'checkmate' ? 'By checkmate.' : st.result === 'resign' ? 'By resignation.' : `By ${drawReason(st.result)}.`;
     $('endModal').classList.add('open');
