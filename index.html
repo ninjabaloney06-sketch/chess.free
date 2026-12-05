@@ -71,6 +71,7 @@
     box-shadow: 0 10px 30px rgba(0, 0, 0, .35); touch-action: none; user-select: none; min-width: 0;
   }
   .sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; background-size: 260px 260px; }
+  .sq:focus-visible { outline: 3px solid #fff; outline-offset: -5px; box-shadow: inset 0 0 0 6px #262421; }
   .sq.light { background-color: #d5d2cb; background-image: var(--stone-light); }
   .sq.dark { background-color: #3b3b3b; background-image: var(--stone-dark); }
   .sq.last::before, .sq.sel::before, .sq.check::before { content: ""; position: absolute; inset: 0; }
@@ -114,6 +115,7 @@
   .icon-btn:hover:not(:disabled) { color: var(--text); background: var(--panel-3); }
 
   .status { font-weight: 700; display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 1.02rem; }
+  .status[hidden] { display: none; }
   .swatch { width: 14px; height: 14px; border-radius: 3px; flex: none; }
   .swatch.w { background: #fff; } .swatch.b { background: #1a1a1a; border: 1px solid #777; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -279,7 +281,10 @@
 
     <section class="pane on" id="pane-play">
       <div class="pane-body">
-        <div class="status" id="status"></div>
+        <div class="status" id="status" hidden>
+          <span class="swatch" id="statusSwatch"></span><span id="statusText"></span>
+          <button class="link" id="returnLive" hidden>Return to live game</button>
+        </div>
         <div class="field"><span class="label">Opponent</span>
           <div class="seg" id="opponent" role="radiogroup" aria-label="Opponent">
             <button type="button" role="radio" data-v="bot">Bot</button>
@@ -293,6 +298,7 @@
             <button type="button" role="radio" data-v="b">Black</button>
           </div>
         </div>
+        <p class="hint" id="nextSetup" hidden>Setup changes apply on New game.</p>
         <div class="field"><label for="level">Bot rating</label>
           <div class="slider" id="levelWrap">
             <div class="track"><div class="dots" id="levelDots"></div><input type="range" id="level" min="0" step="1"></div>
@@ -307,7 +313,6 @@
           <button class="danger" id="resign">Resign</button>
           <button id="undo">Undo</button>
           <button id="flip">Flip</button>
-          <button id="reviewBtn">Review</button>
         </div>
         <button class="primary big" id="newGame" title="Start a new game">New game</button>
       </div>
@@ -826,6 +831,7 @@
   // Opponent (bot or a second player at this board) and the color you take against the bot;
   // "random" is settled once per game into myColor.
   let opponent = 'bot', side = 'w', myColor = 'w';
+  let nextOpponent = opponent, nextSide = side;
   function setSeg(id, v) {
     $(id).querySelectorAll('button').forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
   }
@@ -848,12 +854,18 @@
   }
   const humanTurn = () => !review && liveView === null && !thinking && game.turn !== aiColor() && !gameStatus().over;
 
+  function startConfiguredGame() {
+    opponent = nextOpponent;
+    side = nextSide;
+    newGame();
+  }
+
   function newGame() {
     cancelEngine();
     thinking = false;
     game = E.newGame();
     history = []; sans = []; ucis = [];
-    selected = null; endShown = false; resigned = null; review = null; liveView = null; imported = null; savedId = null;
+    selected = null; pendingPromo = null; endShown = false; resigned = null; review = null; liveView = null; imported = null; savedId = null;
     $('saveBar').hidden = true;
     $('importSaveNotice').hidden = true;
     $('savePgn').disabled = false;
@@ -925,7 +937,7 @@
   const canMove = () => (review ? !E.status(curNode().state).over : humanTurn());
   const legalTo = (from, to) => E.legalMoves(boardState()).filter((m) => m.from === from && m.to === to);
   function commit(m) { if (review) reviewMove(m); else doMove(m); }
-  function play(options) { if (options.length > 1) openPromo(options); else commit(options[0]); }
+  function play(options, keyboard = false) { if (options.length > 1) openPromo(options, keyboard); else commit(options[0]); }
   // Drag: the piece follows the pointer in a floating ghost that lives outside the board, so re-renders don't drop it.
   // Annotations: Shift + click (or right-click) marks a square, Shift + drag (or right-drag) draws an arrow.
   let drag = null, deselectOnUp = false, ann = null;
@@ -933,6 +945,42 @@
   const USER_ARROW = 'rgba(255, 170, 0, .8)';
   const squareAt = (x, y) => { const el = document.elementFromPoint(x, y); const sq = el && el.closest('#board .sq'); return sq ? +sq.dataset.i : null; };
   const sqEl = (i) => boardEl.querySelector(`.sq[data-i="${i}"]`);
+  let focusSquare = 52; // e2
+  boardEl.addEventListener('focusin', (e) => {
+    if (!e.target.matches('.sq')) return;
+    sqEl(focusSquare).tabIndex = -1;
+    focusSquare = +e.target.dataset.i;
+    e.target.tabIndex = 0;
+  });
+  function activateSquare(i) {
+    if (!canMove() || pendingPromo) return;
+    clearMarks();
+    const options = selected !== null ? legalTo(selected, i) : [];
+    if (options.length) return play(options, true);
+    const st = boardState();
+    selected = selected !== i && st.board[i]?.c === st.turn ? i : null;
+    render();
+  }
+  boardEl.addEventListener('keydown', (e) => {
+    if (!e.target.matches('.sq')) return;
+    const i = +e.target.dataset.i;
+    const direction = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[e.key];
+    if (!direction && e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!direction) {
+      if (!e.repeat) activateSquare(i);
+      return;
+    }
+    const next = i + (flipped ? -direction : direction);
+    if (next < 0 || next >= 64 || (Math.abs(direction) === 1 && Math.floor(next / 8) !== Math.floor(i / 8))) return;
+    sqEl(next).focus();
+  });
+  boardEl.addEventListener('click', (e) => {
+    // Assistive technology can activate a button without a pointer event.
+    const square = e.target.closest('.sq');
+    if (!e.detail && square) { square.focus(); activateSquare(+square.dataset.i); }
+  });
   function moveGhost(x, y) {
     if (drag && drag.ghost) drag.ghost.style.transform = `translate(${x - drag.size / 2}px, ${y - drag.size / 2}px)`;
   }
@@ -1024,7 +1072,7 @@
   });
   boardEl.addEventListener('pointercancel', () => { ann = null; endDrag(); render(); });
 
-  function openPromo(options) {
+  function openPromo(options, keyboard) {
     pendingPromo = options;
     const box = $('promoChoices');
     box.innerHTML = '';
@@ -1032,10 +1080,17 @@
       const b = document.createElement('button');
       b.title = pieceName(t);
       b.innerHTML = pieceSVG(t, boardState().turn);
-      b.onclick = () => { closeModal('promoModal'); const m = pendingPromo.find((o) => o.promo === t); pendingPromo = null; commit(m); };
+      b.onclick = () => {
+        closeModal('promoModal');
+        const m = pendingPromo.find((o) => o.promo === t);
+        pendingPromo = null;
+        commit(m);
+        if (keyboard) sqEl(m.to).focus();
+      };
       box.appendChild(b);
     }
     $('promoModal').classList.add('open');
+    if (keyboard) box.firstElementChild.focus();
   }
   function closeModal(id) { $(id).classList.remove('open'); }
 
@@ -1441,7 +1496,7 @@
   // ---- Rendering ----
   function render() {
     $('app').classList.toggle('review-on', !!review);
-    $('reviewTab').disabled = !review;
+    $('reviewTab').disabled = !review && !history.length;
     if (!review && tab === 'review') tab = 'play';
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.dataset.tab === tab));
     document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + tab));
@@ -1454,6 +1509,7 @@
     const badge = node && node.move && node.move.cls ? node.move.cls.c : null;
     if (marks.view !== view) { marks.view = view; marks.arrows = []; marks.squares = []; }
 
+    const restoreBoardFocus = boardEl.contains(document.activeElement);
     boardEl.innerHTML = '';
     for (let v = 0; v < 64; v++) {
       const i = flipped ? 63 - v : v;
@@ -1461,6 +1517,8 @@
       const d = document.createElement('div');
       d.className = 'sq ' + ((r + c) % 2 ? 'dark' : 'light');
       d.dataset.i = i;
+      d.setAttribute('role', 'button');
+      d.tabIndex = i === focusSquare ? 0 : -1;
       d.style.backgroundPosition = `${-((i * 97) % 170)}px ${-((i * 61) % 170)}px`;
       if (last && (last.from === i || last.to === i)) d.classList.add('last');
       if (selected === i) d.classList.add('sel');
@@ -1471,15 +1529,14 @@
       const target = legal.find((m) => m.to === i);
       if (target) d.classList.add('target', view.board[i] || target.enPassant ? 'capture' : 'quiet');
       const p = view.board[i];
-      if (p) {
-        d.innerHTML = pieceSVG(p.t, p.c);
-        d.setAttribute('aria-label', `${NAMES[p.c]} ${pieceName(p.t)} on ${E.squareName(i)}`);
-      }
+      if (p) d.innerHTML = pieceSVG(p.t, p.c);
+      d.setAttribute('aria-label', p ? `${NAMES[p.c]} ${pieceName(p.t)} on ${E.squareName(i)}` : `${E.squareName(i)}, empty`);
       if (badge && last && last.to === i) d.insertAdjacentHTML('beforeend', clsIcon(badge, 'badge'));
       if (v % 8 === 0) d.insertAdjacentHTML('beforeend', `<span class="coord rank">${8 - r}</span>`);
       if (v >= 56) d.insertAdjacentHTML('beforeend', `<span class="coord file">${'abcdefgh'[c]}</span>`);
       boardEl.appendChild(d);
     }
+    if (restoreBoardFocus) sqEl(focusSquare).focus({ preventScroll: true });
     // In review, show the engine's best move as an arrow when the played move wasn't best
     if (node && node.move && node.move.cls && !['best', 'book', 'brilliant', 'great'].includes(node.move.cls.c)) {
       const best = node.move.prevAnalysis && node.move.prevAnalysis.best;
@@ -1491,17 +1548,21 @@
 
     // Status line
     const gs = gameStatus();
-    let msg;
-    if (review) msg = 'Game review in progress';
+    const historical = !review && liveView !== null;
+    let msg = '';
+    if (historical) msg = liveView === 0 ? 'Starting position' : 'After ' + moveNo(liveView - 1) + sans[liveView - 1];
+    else if (review) msg = 'Game review in progress';
     else if (gs.over) {
       if (gs.result === 'checkmate') msg = `Checkmate! ${NAMES[gs.winner]} wins`;
       else if (gs.result === 'resign') msg = `${NAMES[other(gs.winner)]} resigned. ${NAMES[gs.winner]} wins`;
       else msg = `Draw by ${drawReason(gs.result)}`;
     } else if (thinking) msg = `Computer (${LEVELS[+levelEl.value].elo}) is thinking…`;
     else if (imported) msg = `Imported game${imported.Result && imported.Result !== '*' ? ' · ' + imported.Result : ''}${imported.Termination ? ' · ' + imported.Termination : ''}`;
-    else msg = `${NAMES[game.turn]} to move${gs.check ? ', check!' : ''}`;
-    const sw = review ? view.turn : gs.over && gs.winner ? gs.winner : game.turn;
-    statusEl.innerHTML = `<span class="swatch ${sw}"></span>${msg}`;
+    else if (gs.check) msg = `${NAMES[game.turn]} to move, check!`;
+    $('statusSwatch').className = 'swatch ' + (!historical && !review && gs.winner ? gs.winner : view.turn);
+    $('statusText').textContent = msg;
+    $('returnLive').hidden = !historical;
+    statusEl.hidden = !msg;
 
     // Captured pieces (along the viewed line)
     const caps = { w: [], b: [] };
@@ -1516,7 +1577,7 @@
     for (const c of ['w', 'b']) {
       caps[c].sort((a, b) => order.indexOf(a.t) - order.indexOf(b.t));
       const ahead = c === 'w' ? lead : -lead, info = playerInfo(c);
-      const turnTag = !review && !gs.over ? `<span class="turn${toMove === c ? ' on' : ''}">${toMove === c ? (thinking && c === aiColor() ? 'Thinking…' : 'To move') : NAMES[c]}</span>` : '';
+      const turnTag = !review && (historical || !gs.over) ? `<span class="turn${toMove === c ? ' on' : ''}">${toMove === c ? (!historical && thinking && c === aiColor() ? 'Thinking…' : 'To move') : NAMES[c]}</span>` : '';
       $((c === 'w') !== flipped ? 'plBottom' : 'plTop').innerHTML = avatar(c) +
         `<div class="pinfo"><span class="pname">${esc(info.name)}${info.rating ? `<span class="rating">(${esc(info.rating)})</span>` : ''}</span>` +
         `<span class="captured">${caps[c].map((p) => pieceSVG(p.t, p.c, '')).join('')}${ahead > 0 ? `<span class="lead">+${ahead}</span>` : ''}</span></div>${turnTag}`;
@@ -1561,12 +1622,13 @@
     }
 
     $('undo').disabled = !history.length || !!review;
-    $('reviewBtn').disabled = !history.length || !!review;
     $('resign').disabled = !!review || gs.over;
     levelEl.disabled = !aiColor();
     $('levelWrap').classList.toggle('off', !aiColor());
-    $('side').classList.toggle('off', opponent !== 'bot');
-    setSeg('opponent', opponent); setSeg('side', side);
+    $('side').classList.toggle('off', nextOpponent !== 'bot');
+    $('side').querySelectorAll('button').forEach(b => { b.disabled = nextOpponent !== 'bot'; });
+    setSeg('opponent', nextOpponent); setSeg('side', nextSide);
+    $('nextSetup').hidden = nextOpponent === opponent && nextSide === side;
     if (review) renderReview();
 
     if (!review && gs.over && !endShown) {
@@ -1754,13 +1816,15 @@
     $('endModal').classList.add('open');
   }
 
-  $('newGame').onclick = newGame;
-  $('endNew').onclick = newGame;
+  $('newGame').onclick = startConfiguredGame;
+  $('endNew').onclick = startConfiguredGame;
   $('endClose').onclick = () => closeModal('endModal');
   $('endReview').onclick = startReview;
-  $('reviewBtn').onclick = startReview;
+  $('returnLive').onclick = () => liveGoto(sans.length);
   $('exitReview').onclick = exitReview;
-  document.querySelectorAll('.tab').forEach((t) => { t.onclick = () => setTab(t.dataset.tab); });
+  document.querySelectorAll('.tab').forEach((t) => {
+    t.onclick = () => t.dataset.tab === 'review' && !review ? startReview() : setTab(t.dataset.tab);
+  });
   $('startSteps').onclick = () => { review.view = 'steps'; if (review.cur.line < 0 && review.cur.k === positions().length - 1) review.cur = { line: -1, k: 0 }; render(); };
   $('rvBack').onclick = () => { review.view = 'summary'; render(); };
   $('pgnReview').onclick = () => importPGN('pgn');
@@ -1768,8 +1832,16 @@
   $('undo').onclick = undo;
   $('resign').onclick = resign;
   $('flip').onclick = () => { flipped = !flipped; render(); };
-  bindSeg('opponent', (v) => { if (v !== opponent) { opponent = v; newGame(); } });
-  bindSeg('side', (v) => { if (v !== side || v === 'random') { side = v; newGame(); } });
+  bindSeg('opponent', (v) => {
+    if (v === nextOpponent) return;
+    nextOpponent = v;
+    if (history.length) render(); else startConfiguredGame();
+  });
+  bindSeg('side', (v) => {
+    if (v === nextSide && v !== 'random') return;
+    nextSide = v;
+    if (history.length) render(); else startConfiguredGame();
+  });
   levelEl.oninput = showLevel;
   levelEl.onchange = () => { if (!history.length) newGame(); };
   $('navFirst').onclick = () => goto(-1, 0);
