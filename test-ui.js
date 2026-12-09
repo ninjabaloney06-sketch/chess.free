@@ -102,23 +102,28 @@ async function openGame(t) {
   };
 }
 
-test('setup choices preserve the current game and apply on New game', async t => {
+test('switching opponent mid-game hands the side to move to the bot; side applies on New game', async t => {
   const p = await openGame(t);
   await p.player();
   await p.tap('e2'); await p.tap('e4');
   assert.deepEqual(await p.moves(), ['e4']);
-  await p.click('#opponent [data-v=bot]'); await p.click('#side [data-v=b]');
-  assert.deepEqual(await p.moves(), ['e4'], 'staging setup kept the move history');
-  assert.match(await p.label('e4'), /white pawn/i);
+  await p.click('#opponent [data-v=bot]');
+  await p.waitFor("document.querySelectorAll('#moves .mv').length === 2");
+  assert.equal((await p.moves())[0], 'e4', 'the bot continued the same game');
+  assert.match(await p.text('#plTop .pname'), /^Computer/);
+  assert.equal(await p.text('#plBottom .pname'), 'You');
+  await p.click('#opponent [data-v=human]');
   assert.equal(await p.text('#plTop .pname'), 'Black');
   assert.equal(await p.text('#plBottom .pname'), 'White');
-  assert.equal(await p.text('#opponent [aria-checked=true]'), 'Bot');
+  await p.click('#opponent [data-v=bot]');
+  await p.waitFor("document.querySelectorAll('#moves .mv').length === 3");
+  assert.equal(await p.read(p.el('.sq') + '.dataset.i'), '63', 'board flipped: you play Black');
+  await p.click('#side [data-v=b]');
+  assert.equal(await p.moves().then(m => m.length), 3, 'staging a side kept the move history');
   assert.equal(await p.text('#side [aria-checked=true]'), 'Black');
   assert.match(await p.read(p.el('#pane-play .pane-body') + '.innerText'), /New game/);
-  await p.tap('e7'); await p.tap('e5');
-  assert.deepEqual(await p.moves(), ['e4', 'e5']);
   await p.click('#newGame');
-  assert.deepEqual(await p.moves(), []);
+  await p.waitFor("document.querySelectorAll('#moves .mv').length === 1");
   assert.equal(await p.read(p.el('.sq') + '.dataset.i'), '63');
   assert.match(await p.text('#plTop .pname'), /^Computer/);
   assert.equal(await p.text('#plBottom .pname'), 'You');
