@@ -1835,7 +1835,16 @@
   bindSeg('opponent', (v) => {
     if (v === nextOpponent) return;
     nextOpponent = v;
-    if (history.length) render(); else startConfiguredGame();
+    if (!history.length) return startConfiguredGame();
+    if (review || imported || gameStatus().over) return render();
+    // Mid-game the switch takes effect at once: the bot takes over the side to move
+    // (play an opening by hand, then let the bot continue), or a player takes over both sides.
+    cancelEngine();
+    thinking = false; selected = null; pendingPromo = null; closeModal('promoModal');
+    opponent = v;
+    if (v === 'bot') { myColor = other(game.turn); flipped = myColor === 'b'; }
+    render();
+    maybeAI();
   });
   bindSeg('side', (v) => {
     if (v === nextSide && v !== 'random') return;
