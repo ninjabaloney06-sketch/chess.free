@@ -191,15 +191,24 @@
     };
   }
 
+  function leavesInCheck(s, m, k, opp) {
+    const b = s.board, piece = b[m.from], cap = b[m.to], epOff = s.turn === 'w' ? 8 : -8;
+    let epCap = null, epSq = -1, rf = -1, rt = -1, rook = null;
+    b[m.to] = m.promo ? { t: m.promo, c: piece.c } : piece; b[m.from] = null;
+    if (m.enPassant) { epSq = m.to + epOff; epCap = b[epSq]; b[epSq] = null; }
+    if (m.castle) { const row = m.from >> 3; rf = sq(row, m.castle === 'K' ? 7 : 0); rt = sq(row, m.castle === 'K' ? 5 : 3); rook = b[rf]; b[rt] = rook; b[rf] = null; }
+    const bad = isAttacked(b, k === m.from ? m.to : k, opp);
+    b[m.from] = piece; b[m.to] = cap;
+    if (epSq >= 0) b[epSq] = epCap;
+    if (rf >= 0) { b[rf] = rook; b[rt] = null; }
+    return bad;
+  }
+
   function legalMoves(s) {
     const moves = pseudoMoves(s), turn = s.turn, opp = other(turn);
     let k = kingSquare(s.board, turn);
     const out = [];
-    for (let i = 0; i < moves.length; i++) {
-      const m = moves[i], next = applyRaw(s, m);
-      const ks = (k === m.from) ? m.to : k;
-      if (!isAttacked(next.board, ks, opp)) out.push(m);
-    }
+    for (let i = 0; i < moves.length; i++) if (!leavesInCheck(s, moves[i], k, opp)) out.push(moves[i]);
     return out;
   }
 
