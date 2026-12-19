@@ -66,7 +66,7 @@ async function openGame(t) {
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const call = (method, params) => send(method, params, sessionId);
   async function read(expression) {
-    const { result, exceptionDetails } = await call('Runtime.evaluate', { expression, returnByValue: true });
+    const { result, exceptionDetails } = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (exceptionDetails) throw Error(exceptionDetails.exception?.description || exceptionDetails.text);
     return result.value;
   }
@@ -93,7 +93,7 @@ async function openGame(t) {
     await call('Input.dispatchKeyEvent', { type: 'keyDown', key, windowsVirtualKeyCode, text });
     await call('Input.dispatchKeyEvent', { type: 'keyUp', key, windowsVirtualKeyCode });
   }
-  return { read, el, click, square, tap, key, waitFor,
+  return { sessionId, read, el, click, square, tap, key, waitFor,
     focus: selector => read(el(selector) + '.focus()'),
     label: name => read(el(square(name)) + '.getAttribute("aria-label")'),
     moves: () => read("Array.from(document.querySelectorAll('#moves .mv'), e => e.textContent)"),
@@ -198,11 +198,13 @@ test('Play history shows the viewed turn and returns to the intact live game', a
   assert.match(await p.text('#status'), /Starting position/);
   const returnButton = '#status button';
   assert.equal(await p.text(returnButton), 'Return to live game');
-  await p.click(returnButton);
+  await p.tap('e2');
   assert.match(await p.label('e5'), /black pawn/i);
+  assert.ok(!await p.read(p.el('#status') + '.checkVisibility()'));
+  await p.focus('#flip'); await p.key('ArrowLeft'); await p.key('ArrowLeft');
+  await p.click(returnButton);
   assert.deepEqual(await p.moves(), ['e4', 'e5']);
   assert.equal(await p.text('#plBottom .turn.on'), 'To move');
-  assert.ok(!await p.read(p.el('#status') + '.checkVisibility()'));
   await p.click('#resign'); await p.click('#resign');
   await p.waitFor("document.querySelector('#endModal').classList.contains('open')");
   await p.click('#endClose'); await p.focus('#flip'); await p.key('ArrowLeft');
@@ -211,4 +213,108 @@ test('Play history shows the viewed turn and returns to the intact live game', a
   assert.equal(await p.text('#plTop .turn.on'), 'To move');
   await p.click(returnButton);
   assert.match(await p.text('#status'), /White resigned\. Black wins/);
+});
+
+test('UI regressions: progress, round graph dots, book summary, save retry, narrow promo, Stockfish levels', async t => {
+  const p = await openGame(t);
+  // 3f480f9: all 8 bot rating stops are Stockfish
+  const levels = await p.read(`(() => {
+    const el = document.getElementById('level'), out = [];
+    for (let i = 0; i <= +el.max; i++) { el.value = String(i); el.dispatchEvent(new Event('input')); out.push([document.getElementById('levelVal').textContent, el.getAttribute('aria-valuetext')]); }
+    el.value = '2'; el.dispatchEvent(new Event('input'));
+    return out;
+  })()`);
+  assert.equal(levels.length, 8);
+  for (const [elo, label] of levels) assert.match(label, new RegExp(`^${elo} · .+\\(Stockfish\\)$`));
+
+  // 9e9b2fd (#7, #8, #11, #12): no #endEmoji, dark ink on primary & armed red, transform fills
+  assert.equal(await p.read("document.querySelector('#endEmoji') === null"), true);
+  const styles = await p.read(`(() => {
+    const pBtn = document.querySelector('button.primary'), rBtn = document.querySelector('button.danger');
+    const pColor = getComputedStyle(pBtn).color;
+    rBtn.classList.add('armed');
+    const rColor = getComputedStyle(rBtn).color;
+    rBtn.classList.remove('armed');
+    return { pColor, rColor };
+  })()`);
+  assert.equal(styles.pColor, 'rgb(27, 27, 27)');
+  assert.equal(styles.rColor, 'rgb(20, 19, 17)');
+
+  // 9e9b2fd (#3): narrow 320px screen fits all four promotion buttons inside the modal
+  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true }, p.sessionId);
+  await p.player();
+  for (const sq of ['a2', 'a4', 'h7', 'h5', 'a4', 'a5', 'h5', 'h4', 'a5', 'a6', 'h4', 'h3', 'a6', 'b7', 'h3', 'g2']) await p.tap(sq);
+  await p.tap('b7'); await p.tap('a8');
+  const promoInfo = await p.read(`(() => {
+    const modal = document.querySelector('#promoModal .box').getBoundingClientRect();
+    const btns = [...document.querySelectorAll('#promoChoices button')].map(b => b.getBoundingClientRect());
+    return { open: document.getElementById('promoModal').classList.contains('open'), l: modal.left, r: modal.right, btns: btns.map(r => ({ l: r.left, r: r.right, w: r.width, h: r.height })) };
+  })()`);
+  assert.ok(promoInfo.open && promoInfo.btns.length === 4 && promoInfo.btns.every(b => b.l >= promoInfo.l && b.r <= promoInfo.r + 1 && b.w > 30 && Math.abs(b.w - promoInfo.btns[0].w) < 1), JSON.stringify(promoInfo));
+  await send('Emulation.clearDeviceMetricsOverride', {}, p.sessionId);
+  await p.click('#newGame');
+
+  // 925ae2b + 0f42592 + f909343 + 9e9b2fd (#1, #5, #11, #12) + 5007496 (no duplicate saves, PGN ends with *)
+  await p.click('[data-tab=import]');
+  // Intercept GameDB.save once to verify failure notice + retry flow (9e9b2fd #5)
+  await p.read(`(() => { const orig = GameDB.save; GameDB.save = () => { GameDB.save = orig; return Promise.reject(new Error('quota')); }; })()`);
+  await p.read(`(() => { document.getElementById('pgnInput').value = '1. e4 e5 2. Qh5 Ke7 3. Qxe5# 1-0'; })()`);
+  await p.click('#pgnReview');
+  await p.waitFor("!document.getElementById('retryImportSave').hidden");
+  assert.match(await p.text('#importSaveMessage'), /Couldn’t save/);
+  await p.click('#retryImportSave');
+  await p.waitFor("!document.getElementById('importSaveNotice').hidden && document.getElementById('retryImportSave').hidden");
+  assert.equal(await p.text('#importSaveMessage'), 'Game saved under My games.');
+
+  // Observe live progress percentage (925ae2b + 0f42592) until completion
+  let sawAnalyzingPct = false;
+  const end = Date.now() + 10000;
+  while (Date.now() < end) {
+    const txt = await p.text('#reviewProgressText');
+    if (/^Analyzing… \d+%$/.test(txt)) sawAnalyzingPct = true;
+    if (txt.startsWith('Analyzed')) break;
+    await delay(20);
+  }
+  assert.equal(sawAnalyzingPct, true, 'progress text showed percentage while analyzing');
+  assert.equal(await p.text('#reviewProgressText'), 'Analyzed 5 moves.');
+  assert.match(await p.read("document.getElementById('reviewProgress').style.transform"), /^scaleX\(1\)$/);
+  assert.match(await p.read("document.getElementById('evalfill').style.transform"), /^scaleY\(/);
+  assert.equal(await p.read("document.querySelector('#sumtab .rating-help[popovertarget=ratingHelp]') !== null && document.getElementById('ratingHelp').hasAttribute('popover')"), true);
+  assert.match(await p.text('#comment'), /largest drop in expected points/);
+  assert.doesNotMatch(await p.text('#comment'), /turning point|kept the game under control/i);
+
+  // f909343: classification dots on the stretched graph are counter-scaled round ellipses (never <circle>)
+  const dots = await p.read(`(() => {
+    const g = document.getElementById('graph');
+    if (g.querySelector('circle')) return { circle: true };
+    const rect = g.getBoundingClientRect(), sx = rect.width / 300, sy = rect.height / 76;
+    return [...g.querySelectorAll('ellipse')].map(e => ({ rx: +e.getAttribute('rx') * sx, ry: +e.getAttribute('ry') * sy }));
+  })()`);
+  assert.equal(dots.circle, undefined);
+  assert.ok(dots.length >= 1, 'blunder dot rendered on graph');
+  for (const d of dots) assert.ok(Math.abs(d.rx - 4) < 0.3 && Math.abs(d.ry - 4) < 0.3, `dot stays round: ${JSON.stringify(d)}`);
+
+  // 5007496: re-reviewing the same PGN does not save a duplicate
+  await p.click('#pgnReview');
+  await p.waitFor("document.getElementById('reviewProgressText').textContent.startsWith('Analyzed')");
+  await delay(50);
+  assert.equal(await p.read("document.querySelectorAll('#gamesList .game').length"), 1);
+
+  // 9e9b2fd (#1): book-only game reports book-only summary instead of fake turning point
+  await p.read(`(() => { document.getElementById('pgnInput').value = '1. e4 e5 *'; })()`);
+  await p.click('#pgnReview');
+  await p.waitFor("document.getElementById('reviewProgressText').textContent === 'Analyzed 2 moves.'");
+  assert.match(await p.text('#comment'), /All moves were in the opening book\./);
+
+  // 5007496: saved PGN for an unfinished played game still ends with '*'
+  await p.click('#exitReview'); await p.click('#newGame'); await p.player();
+  await p.tap('e2'); await p.tap('e4');
+  await p.click('#reviewTab');
+  await p.waitFor("document.getElementById('reviewProgressText').textContent.startsWith('Analyzed')");
+  await p.click('#savePgn');
+  await p.read(`(() => { document.getElementById('saveName').value = 'Unfinished test'; })()`);
+  await p.read(`document.getElementById('saveBar').requestSubmit()`);
+  await p.waitFor("document.getElementById('saveBar').hidden");
+  const savedPgns = await p.read(`GameDB.list().then(rows => rows.map(r => r.pgn.trim()))`);
+  assert.ok(savedPgns.some(s => s.endsWith(' *')), 'unfinished game PGN ends with *');
 });

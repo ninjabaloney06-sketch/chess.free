@@ -103,5 +103,24 @@ if (RS.gameRating(95.7, 20) !== 2200 || RS.gameRating(82.3, 20) !== 2000 || RS.g
 if (RS.gameRating(60, 20) !== 600 || RS.gameRating(61.8, 10) !== 650) {
   ok = false; console.log('FAIL game rating low end', RS.gameRating(60, 20), RS.gameRating(61.8, 10));
 }
+// Regression (01b791b, 900f714): transposed opening-book lookup, castling ECOUrl, accuracy floor at 25, all-decided null rating
+let transp = E.newGame();
+for (const s of ['c4', 'e6', 'd4', 'd5']) transp = E.makeMove(transp, E.legalMoves(transp).find((m) => E.san(transp, m) === s));
+if (!OB.inBook(E.toFEN(transp))) { ok = false; console.log('FAIL opening transposition'); }
+if (OB.ecoUrlPlies('https://www.chess.com/openings/Queens-Gambit-Declined-3.Nc3-O-O', 'd4 d5 c4 e6 Nc3 O-O'.split(' ')) !== 6
+  || OB.ecoUrlPlies('https://www.chess.com/openings/Slav-Defense-3.Nf3-O-O-O', 'd4 d5 c4 c6 Nf3 O-O-O'.split(' ')) !== 6
+  || OB.ecoUrlPlies('', qga) !== 0) { ok = false; console.log('FAIL ecoUrl castling/empty'); }
+if (Math.abs(RS.gameAccuracy(null, [{ acc: 0, counted: true }], 'w') - 25) > 1e-9
+  || Math.abs(RS.moveAccuracy(0) - 100) > 1e-3 || RS.moveAccuracy(1000) !== 0
+  || RS.gameAccuracy(null, [{ acc: 100, counted: true, decided: true }], 'w') !== null
+  || RS.gameRating(null, 0) !== null) { ok = false; console.log('FAIL review-stats floor/decided'); }
+// Regression (3ad2695): _headers revalidates .js scripts and index.html versions local script URLs
+const fs = require('node:fs');
+const headersTxt = fs.readFileSync(require('node:path').join(__dirname, '_headers'), 'utf8');
+const indexHtml = fs.readFileSync(require('node:path').join(__dirname, 'index.html'), 'utf8');
+const scriptSrcs = [...indexHtml.matchAll(/<script\s+src="([^"]+)"/g)].map((m) => m[1]);
+if (!/\/\*\.js\s+Cache-Control:\s*no-cache/.test(headersTxt) || !scriptSrcs.length || !scriptSrcs.every((s) => /\?v=\d+$/.test(s))) {
+  ok = false; console.log('FAIL script cache busting', scriptSrcs);
+}
 console.log(ok ? 'ALL TESTS PASSED' : 'SOME TESTS FAILED');
 process.exit(ok ? 0 : 1);
