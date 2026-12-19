@@ -48,7 +48,18 @@
     return cnt ? sum / cnt : null;
   }
 
-  const api = { MATE_BOUND, winPct, expectedPoints, moveAccuracy, gameRating, MIN_MOVES_FOR_RATING, cpClamp, gameAccuracy, DECIDED, decided, acpl };
+  // Performance rating from average centipawn loss (decided positions left out): a least-squares
+  // fit of the true rating on ln(ACPL) over 358 sides of games between this app's bots, same and
+  // mixed levels (calibrate-review.js, README). Fitting rating on ACPL, rather than the other way
+  // round, pulls single-game estimates toward the middle, which is right for so noisy a measure.
+  const ELO_FIT = { a: 3490, b: 463 };
+  const MIN_MOVES_FOR_ELO = 8;
+  function estimateElo(avgLoss, counted) {
+    if (avgLoss === null || counted < MIN_MOVES_FOR_ELO) return null;
+    return Math.round(clamp(ELO_FIT.a - ELO_FIT.b * Math.log(Math.max(avgLoss, 5)), 100, 3000) / 25) * 25;
+  }
+
+  const api = { MATE_BOUND, winPct, expectedPoints, moveAccuracy, gameRating, MIN_MOVES_FOR_RATING, cpClamp, gameAccuracy, decided, acpl, estimateElo, ELO_FIT, MIN_MOVES_FOR_ELO };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ReviewStats = api;
 })(typeof window !== 'undefined' ? window : globalThis);
