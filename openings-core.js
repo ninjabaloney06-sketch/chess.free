@@ -1,11 +1,11 @@
-// Opening book lookups for game review, shared by index.html, make-openings.js and test.js.
-// The positions themselves are in openings.js (window.OPENING_CODES), as base-36 32-bit hashes.
+// Opening book lookups (position hash + chess.com [ECOUrl] parsing).
 (function (root) {
   'use strict';
 
-  // FNV-1a hash of a FEN's piece placement, side to move and castling rights.
+  // FNV-1a hash of piece placement, side to move, and castling rights.
   function hash(fen) {
-    const key = fen.split(' ').slice(0, 3).join(' ');
+    const parts = fen.split(' ');
+    const key = `${parts[0]} ${parts[1]} ${parts[2]}`;
     let h = 0x811c9dc5;
     for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 0x01000193); }
     return h >>> 0;
@@ -17,9 +17,7 @@
     return book.has(hash(fen));
   }
 
-  // chess.com PGNs name the opening they matched in [ECOUrl], ending with the moves past the named
-  // line, e.g. ".../Queens-Gambit-Accepted-Central-Variation-McDonnell-Defense-4.Nf3-Bb4-5.Nc3-exd4".
-  // Returns how many plies of the game chess.com counts as book (0 if the URL doesn't match sans).
+  // Count how many plies of `sans` match chess.com's [ECOUrl] opening slug (0 on mismatch).
   function ecoUrlPlies(url, sans) {
     if (!url) return 0;
     const slug = decodeURIComponent(String(url).split('/').pop()).replace(/O-O-O/g, 'O_O_O').replace(/O-O/g, 'O_O');
