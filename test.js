@@ -165,3 +165,90 @@ test('engine/openings/AI/CSP implicit invariants', () => {
   const headersTxt = fs.readFileSync(path.join(__dirname, '_headers'), 'utf8');
   assert.ok(headersTxt.includes("worker-src 'self' blob:") && headersTxt.includes("connect-src 'self' https://unpkg.com") && fs.existsSync(path.join(__dirname, '404.html')));
 });
+
+// ---- Page-wiring and no-mutation invariants (node only, no browser) ----
+const pageHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const pageJs = [...pageHtml.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n');
+const pageMarkup = pageHtml.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
+
+test('index.html script compiles and every element id it looks up exists', () => {
+  assert.doesNotThrow(() => new Function(pageJs), 'inline script does not compile');
+  const defined = new Set([...pageMarkup.matchAll(/\bid="([\w-]+)"/g)].map((m) => m[1]));
+  for (const m of pageJs.matchAll(/\bid="([\w-]+)"/g)) defined.add(m[1]); // ids built by the page itself
+  const used = new Set([...pageJs.matchAll(/\$\('([\w-]+)'\)|getElementById\('([\w-]+)'\)/g)].map((m) => m[1] || m[2]));
+  for (const m of pageJs.matchAll(/querySelector(?:All)?\('#([\w-]+)/g)) used.add(m[1]);
+  assert.ok(used.size > 40, 'expected the page to look up element ids');
+  assert.deepEqual([...used].filter((id) => !defined.has(id)), [], 'unknown element ids');
+  const pop = [...(pageMarkup + pageJs).matchAll(/popovertarget="([\w-]+)"/g)].map((m) => m[1]);
+  assert.ok(pop.length, 'expected popover targets in the markup');
+  for (const t of pop) {
+    assert.ok(defined.has(t), `popovertarget ${t} has no element`);
+    assert.match(pageMarkup + pageJs, new RegExp(`<[^>]+id="${t}"[^>]*\\bpopover\\b`), `${t} lacks the popover attribute`);
+  }
+});
+
+test('bot level table: 8 Stockfish stops, each with a usable fallback and a name', () => {
+  const pick = (name) => {
+    const at = pageJs.indexOf(`const ${name} = `);
+    assert.ok(at >= 0, `${name} not found in index.html`);
+    const open = at + `const ${name} = `.length;
+    const close = pageJs.indexOf(pageJs[open] === '[' ? '];' : '};', open);
+    assert.ok(close > open, `${name} is not a literal`);
+    return new Function('AI', 'return ' + pageJs.slice(open, close + 1))(AI);
+  };
+  const LEVELS = pick('LEVELS'), LEVEL_NAMES = pick('LEVEL_NAMES');
+  assert.equal(LEVELS.length, 8);
+  assert.ok(/<input[^>]*id="level"/.test(pageMarkup), 'level slider missing');
+  assert.match(pageJs, /levelEl\.max = LEVELS\.length - 1;/, 'slider range is not tied to the level table');
+  const def = /levelEl\.value = '(\d+)';/.exec(pageJs);
+  assert.ok(def && +def[1] < LEVELS.length, 'default level index is out of range');
+  LEVELS.forEach((l, i) => {
+    assert.equal(l.engine, 'stockfish', `level ${l.elo} is not a Stockfish stop`);
+    assert.ok(l.elo >= 1000 && l.elo <= 2400 && l.elo % 200 === 0 && LEVEL_NAMES[l.elo], `level ${l.elo} has no name`);
+    assert.ok(l.uciElo >= 1320, `level ${l.elo} is below Stockfish's UCI_Elo floor`);
+    assert.ok(l.movetime >= 100 && l.movetime <= 5000, `level ${l.elo} has no sane movetime`);
+    const fb = l.fallback;
+    assert.ok(AI.LEVELS.includes(fb) || (fb && fb.maxDepth >= 1 && fb.timeMs >= 100 && fb.timeMs <= 5000), `level ${l.elo} has no usable ai.js fallback`);
+    if (i) assert.ok(l.elo > LEVELS[i - 1].elo && l.movetime >= LEVELS[i - 1].movetime, 'levels must ascend');
+    assert.ok(!l.blunder || i === 0, 'only the weakest level may play random moves');
+  });
+});
+
+test('formatting and searching never mutate the position they are given', () => {
+  const snapshot = (s) => [E.toFEN(s), JSON.stringify(Object.entries(s.positions).sort())];
+  let g = E.newGame(), lcg = 424242;
+  const rnd = (n) => { lcg = (Math.imul(lcg, 1664525) + 1013904223) >>> 0; return lcg % n; };
+  for (let ply = 0; ply < 60 && !E.status(g).over; ply++) {
+    const before = snapshot(g);
+    const ms = E.legalMoves(g);
+    E.status(g);
+    E.perft(g, 2);
+    ms.forEach((m) => E.san(g, m));
+    ms.forEach((m) => E.san(g, m, ms));
+    E.inCheck(g);
+    AI.perft(E.toFEN(g), 2);
+    assert.deepEqual(snapshot(g), before, 'state changed while it was only being read, ply ' + ply);
+    for (let i = 0; i < ms.length; i++) assert.deepEqual(snapshot(g), before, 'legalMoves left the board modified, ply ' + ply);
+    g = E.makeMove(g, ms[rnd(ms.length)]);
+  }
+});
+
+test('every played game round-trips through its own PGN text', () => {
+  let lcg = 20261220;
+  const rnd = (n) => { lcg = (Math.imul(lcg, 1664525) + 1013904223) >>> 0; return lcg % n; };
+  for (let game = 0; game < 8; game++) {
+    let s = E.newGame();
+    const sans = [];
+    while (!E.status(s).over && sans.length < 120) {
+      const ms = E.legalMoves(s), m = ms[rnd(ms.length)];
+      sans.push(E.san(s, m));
+      s = E.makeMove(s, m);
+    }
+    const result = { checkmate: '1-0', stalemate: '1/2-1/2', fifty: '1/2-1/2', repetition: '1/2-1/2', material: '1/2-1/2' }[E.status(s).result] || '*';
+    const body = sans.reduce((acc, sn, i) => acc + (i % 2 === 0 ? (i / 2 + 1) + '. ' : '') + sn + ' ', '') + result;
+    const imp = E.parsePGN('[Result "' + result + '"]\n\n' + body);
+    assert.equal(imp.moves.length, sans.length, body.slice(0, 60));
+    assert.equal(E.toFEN(imp.moves.reduce((p, m) => E.makeMove(p, m), E.newGame())).split(' ')[0], E.toFEN(s).split(' ')[0]);
+    assert.equal(imp.tags.Result, result);
+  }
+});
