@@ -775,8 +775,9 @@
   boardEl.addEventListener('mousedown', (e) => e.preventDefault());
   boardEl.addEventListener('pointerdown', (e) => {
     const i = squareAt(e.clientX, e.clientY);
-    if (i === null || drag || ann) return;
-    e.preventDefault();
+    if (i === null) return;
+    e.preventDefault(); // no native text selection or image drag
+    if (drag || ann) return;
     if (e.button === 2 || (e.button === 0 && e.shiftKey)) { ann = { from: i, to: i, id: e.pointerId }; boardEl.setPointerCapture(e.pointerId); return; }
     if (e.button !== 0) return;
     const cleared = clearMarks();
