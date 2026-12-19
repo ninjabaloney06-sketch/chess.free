@@ -4,8 +4,7 @@
 
   // FNV-1a hash of piece placement, side to move, and castling rights.
   function hash(fen) {
-    const parts = fen.split(' ');
-    const key = `${parts[0]} ${parts[1]} ${parts[2]}`;
+    const key = fen.split(' ').slice(0, 3).join(' ');
     let h = 0x811c9dc5;
     for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 0x01000193); }
     return h >>> 0;
