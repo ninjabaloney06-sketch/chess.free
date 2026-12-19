@@ -318,3 +318,29 @@ test('UI regressions: progress, round graph dots, book summary, save retry, narr
   const savedPgns = await p.read(`GameDB.list().then(rows => rows.map(r => r.pgn.trim()))`);
   assert.ok(savedPgns.some(s => s.endsWith(' *')), 'unfinished game PGN ends with *');
 });
+
+test('UI invariants: piece/capture conservation, material lead, and review label totals', async t => {
+  const p = await openGame(t);
+  await p.player();
+  for (const sq of ['e2', 'e4', 'd7', 'd5', 'e4', 'd5', 'd8', 'd5']) await p.tap(sq);
+  const counts = await p.read(`(() => ({
+    board: document.querySelectorAll('#board .sq > svg.piece').length,
+    caps: document.querySelectorAll('.captured svg').length,
+    leadW: document.querySelector('#plBottom .lead')?.textContent || '',
+    leadB: document.querySelector('#plTop .lead')?.textContent || '',
+  }))()`);
+  assert.equal(counts.board + counts.caps, 32, 'pieces on board + captured icons always equals 32');
+  assert.equal(counts.leadW, '', 'equal material after symmetric captures');
+  assert.equal(counts.leadB, '');
+
+  // Review summary label counts must sum to total plies (2 White + 2 Black = 4)
+  await p.click('#reviewTab');
+  await p.waitFor("document.getElementById('reviewProgressText').textContent === 'Analyzed 4 moves.'");
+  const totals = await p.read(`(() => {
+    const vals = [...document.querySelectorAll('#sumtab .v')].map(e => +e.textContent);
+    let w = 0, b = 0;
+    for (let i = 0; i < vals.length; i += 2) { w += vals[i]; b += vals[i + 1]; }
+    return { w, b };
+  })()`);
+  assert.deepEqual(totals, { w: 2, b: 2 });
+});

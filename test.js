@@ -122,5 +122,75 @@ const scriptSrcs = [...indexHtml.matchAll(/<script\s+src="([^"]+)"/g)].map((m) =
 if (!/\/\*\.js\s+Cache-Control:\s*no-cache/.test(headersTxt) || !scriptSrcs.length || !scriptSrcs.every((s) => /\?v=\d+$/.test(s))) {
   ok = false; console.log('FAIL script cache busting', scriptSrcs);
 }
+// Implicit invariants (Goal 4)
+// 1. FEN round-trip, move-state monotonicity, piece/capture/material conservation
+const invFens = [
+  E.START_FEN, 'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1',
+  'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1', '8/8/4k3/8/8/2B5/4K3/8 b - - 42 85',
+];
+for (const fen of invFens) if (E.toFEN(E.fromFEN(fen)) !== fen) { ok = false; console.log('FAIL FEN round-trip', fen); }
+// 2. Deterministic pseudo-random walk: cross-engine E.perft === AI.perft, conservation, state monotonicity
+let ws = E.newGame(), lcg = 123456789, capsW = 0, capsB = 0, capCount = 0;
+const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+for (let ply = 0; ply < 30; ply++) {
+  const fen = E.toFEN(ws), lm = E.legalMoves(ws);
+  if (!lm.length || E.status(ws).over) break;
+  if (E.perft(ws, 2) !== AI.perft(fen, 2)) { ok = false; console.log('FAIL cross-engine perft at ply', ply, fen); break; }
+  lcg = (Math.imul(lcg, 1664525) + 1013904223) >>> 0;
+  const m = lm[lcg % lm.length];
+  const next = E.makeMove(ws, m);
+  if (next.turn === ws.turn || next.fullmove !== ws.fullmove + (ws.turn === 'b' ? 1 : 0)
+    || next.halfmove !== ((ws.board[m.from].t === 'p' || next.captured) ? 0 : ws.halfmove + 1)
+    || E.inCheck(next, ws.turn) || !next.board.some((p) => p?.t === 'k' && p.c === 'w') || !next.board.some((p) => p?.t === 'k' && p.c === 'b')) {
+    ok = false; console.log('FAIL move state invariant at ply', ply); break;
+  }
+  if (next.captured) { capCount++; if (ws.turn === 'w') capsW += VAL[next.captured.t]; else capsB += VAL[next.captured.t]; }
+  const mat = next.board.reduce((s, p) => s + (p ? (p.c === 'w' ? 1 : -1) * VAL[p.t] : 0), 0);
+  if (mat !== capsW - capsB || next.board.filter(Boolean).length + capCount !== 32) {
+    ok = false; console.log('FAIL material/piece conservation at ply', ply); break;
+  }
+  ws = next;
+}
+// 3. ai.js depth-1 guarantee and noise window invariant
+const aiStart = AI.think({ fen: E.START_FEN, nodes: 1, maxDepth: 5 });
+const aiNoisy = AI.think({ fen: E.START_FEN, moves: ['e2e4'], maxDepth: 2, noise: 150 });
+if (!aiStart.move || aiStart.depth < 1 || !aiNoisy.move || aiNoisy.score < aiNoisy.bestScore - 150) {
+  ok = false; console.log('FAIL ai invariants', aiStart, aiNoisy);
+}
+// 4. review-stats.js mathematical properties (monotonicity, bounds, antisymmetry, rounding)
+const cps = [-35000, -29000, -5000, -1000, -100, 0, 100, 1000, 5000, 29000, 35000];
+for (let i = 0; i < cps.length; i++) {
+  for (const fn of [RS.winPct, RS.expectedPoints]) {
+    if (Math.abs(fn(cps[i]) + fn(-cps[i]) - 100) > 1e-9 || (i > 0 && fn(cps[i]) < fn(cps[i - 1]) - 1e-12)) {
+      ok = false; console.log('FAIL sigmoid property', cps[i]);
+    }
+  }
+}
+for (const loss of [0, 0.5, 2, 5, 10, 20, 50, 100, 1000]) {
+  const a = RS.moveAccuracy(loss);
+  if (a < 0 || a > 100 || (loss > 0 && a > RS.moveAccuracy(loss - (loss === 0.5 ? 0.5 : loss / 2)) + 1e-9)) {
+    ok = false; console.log('FAIL moveAccuracy monotonicity', loss, a);
+  }
+}
+let prevRt = -Infinity;
+for (let a = 0; a <= 100; a += 0.5) {
+  const rt = RS.gameRating(a, 10);
+  if (rt < 100 || rt > 2700 || rt % 50 !== 0 || rt < prevRt || RS.gameRating(a, 7) !== null) {
+    ok = false; console.log('FAIL gameRating invariant', a, rt, prevRt);
+  }
+  prevRt = rt;
+}
+for (let w1 = 0; w1 <= 100; w1 += 5) for (let w2 = 0; w2 <= 100; w2 += 5) {
+  if (RS.decided(w1, w2) !== RS.decided(100 - w1, 100 - w2)) { ok = false; console.log('FAIL decided symmetry', w1, w2); }
+}
+// 5. openings.js uniqueness, uint32 sortedness, and hash invariance to ep/clocks
+const codes = require('./openings.js').split(',').map((c) => parseInt(c, 36));
+if (codes.some((n, i) => !Number.isInteger(n) || n < 0 || n > 0xffffffff || (i > 0 && n <= codes[i - 1]))) {
+  ok = false; console.log('FAIL openings.js unique sorted uint32');
+}
+if (OB.hash('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1') !== OB.hash('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 99 120')
+  || !headersTxt.includes("worker-src 'self' blob:") || !headersTxt.includes("connect-src 'self' https://unpkg.com") || !fs.existsSync(require('node:path').join(__dirname, '404.html'))) {
+  ok = false; console.log('FAIL openings hash / CSP static invariant');
+}
 console.log(ok ? 'ALL TESTS PASSED' : 'SOME TESTS FAILED');
 process.exit(ok ? 0 : 1);
