@@ -1,7 +1,4 @@
-// Search engine for the computer opponent and game review.
-// 0x88 board (row 0 = rank 8), make/unmake, Zobrist hashing, transposition table,
-// iterative deepening PVS with null-move pruning, late-move reductions and quiescence,
-// evaluated with PeSTO's tapered piece-square tables.
+// 0x88 alpha-beta engine (PeSTO eval, Zobrist TT, PVS, NMP, LMR, qsearch).
 // Runs in a Web Worker (message API) or directly (window.ChessAI / module.exports).
 // The page can also start a worker from this function's source text (works from file://).
 function chessAIModule(root) {
@@ -16,7 +13,7 @@ function chessAIModule(root) {
   const FLAG_EP = 1, FLAG_CASTLE = 2, FLAG_DOUBLE = 4;
   const ORDER_VAL = [0, 100, 320, 330, 500, 900, 2000];
 
-  // ---- PeSTO evaluation tables (white's view, a8 first) ----
+  // PeSTO evaluation tables (white's view, a8 first)
   const MG_VAL = [0, 82, 337, 365, 477, 1025, 0];
   const EG_VAL = [0, 94, 281, 297, 512, 936, 0];
   const PHASE_INC = [0, 0, 1, 1, 2, 4, 0];
@@ -48,11 +45,9 @@ function chessAIModule(root) {
     [-74, -35, -18, -18, -11, 15, 4, -17, -12, 17, 14, 17, 17, 38, 23, 11, 10, 17, 23, 15, 20, 45, 44, 13, -8, 22, 24, 27, 26, 33, 26, 3,
       -18, -4, 21, 24, 27, 23, 9, -11, -19, -3, 11, 21, 23, 16, 7, -9, -27, -11, 4, 13, 14, 4, -5, -17, -53, -34, -21, -11, -28, -14, -24, -43],
   ];
-  // Per piece code (type | color<<3) and 0x88 square: material + PST from the owner's view.
   const PST_MG = [], PST_EG = [];
   for (let pc = 0; pc < 16; pc++) {
-    PST_MG.push(new Int16Array(128));
-    PST_EG.push(new Int16Array(128));
+    PST_MG.push(new Int16Array(128)); PST_EG.push(new Int16Array(128));
     const t = pc & 7, black = pc & 8;
     if (t < 1 || t > 6) continue;
     for (let sq = 0; sq < 128; sq++) {
@@ -64,7 +59,7 @@ function chessAIModule(root) {
     }
   }
 
-  // ---- Zobrist keys (deterministic PRNG) ----
+  // Deterministic Zobrist keys
   let seed = 0x9e3779b9;
   const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return seed | 0; };
   const Z_LO = new Int32Array(16 * 128), Z_HI = new Int32Array(16 * 128);
@@ -79,10 +74,7 @@ function chessAIModule(root) {
   CASTLE_MASK[0x74] = 12; CASTLE_MASK[0x77] = 14; CASTLE_MASK[0x70] = 13;
   CASTLE_MASK[0x04] = 3; CASTLE_MASK[0x07] = 11; CASTLE_MASK[0x00] = 7;
 
-  // ---- Position state ----
-  const board = new Int8Array(128);
-  const count = new Int8Array(16);
-  const kingSq = [0, 0];
+  const board = new Int8Array(128), count = new Int8Array(16), kingSq = [0, 0];
   let side = 0, castle = 0, ep = -1, half = 0, hashLo = 0, hashHi = 0;
   let mgW = 0, mgB = 0, egW = 0, egB = 0, phase = 0;
 
@@ -90,38 +82,31 @@ function chessAIModule(root) {
   const uCap = new Int8Array(STACK), uCastle = new Int8Array(STACK), uEp = new Int16Array(STACK), uHalf = new Int16Array(STACK);
   const uLo = new Int32Array(STACK), uHi = new Int32Array(STACK);
   const uMgW = new Int32Array(STACK), uMgB = new Int32Array(STACK), uEgW = new Int32Array(STACK), uEgB = new Int32Array(STACK), uPh = new Int16Array(STACK);
-  let sp = 0;
+  let sp = 0, histPly = 0;
   const histLo = new Int32Array(STACK), histHi = new Int32Array(STACK);
-  let histPly = 0;
 
-  function addPiece(sq, pc) {
-    board[sq] = pc; count[pc]++;
+  function accPiece(sq, pc, d) {
     const k = pc * 128 + sq;
     hashLo ^= Z_LO[k]; hashHi ^= Z_HI[k];
-    if (pc & 8) { mgB += PST_MG[pc][sq]; egB += PST_EG[pc][sq]; } else { mgW += PST_MG[pc][sq]; egW += PST_EG[pc][sq]; }
-    phase += PHASE_INC[pc & 7];
+    if (pc & 8) { mgB += d * PST_MG[pc][sq]; egB += d * PST_EG[pc][sq]; }
+    else { mgW += d * PST_MG[pc][sq]; egW += d * PST_EG[pc][sq]; }
+    phase += d * PHASE_INC[pc & 7];
   }
-  function removePiece(sq) {
-    const pc = board[sq];
-    board[sq] = 0; count[pc]--;
-    const k = pc * 128 + sq;
-    hashLo ^= Z_LO[k]; hashHi ^= Z_HI[k];
-    if (pc & 8) { mgB -= PST_MG[pc][sq]; egB -= PST_EG[pc][sq]; } else { mgW -= PST_MG[pc][sq]; egW -= PST_EG[pc][sq]; }
-    phase -= PHASE_INC[pc & 7];
-  }
+  function addPiece(sq, pc) { board[sq] = pc; count[pc]++; accPiece(sq, pc, 1); }
+  function removePiece(sq) { const pc = board[sq]; board[sq] = 0; count[pc]--; accPiece(sq, pc, -1); }
 
   function setFEN(fen) {
     const [placement, turn, cs, eps, h] = fen.trim().split(/\s+/);
     board.fill(0); count.fill(0);
-    hashLo = hashHi = 0; mgW = mgB = egW = egB = phase = 0;
+    hashLo = hashHi = mgW = mgB = egW = egB = phase = 0;
     placement.split('/').forEach((row, r) => {
       let c = 0;
       for (const ch of row) {
         if (/\d/.test(ch)) { c += +ch; continue; }
         const t = 'pnbrqk'.indexOf(ch.toLowerCase()) + 1;
-        const pc = t | (ch === ch.toUpperCase() ? 0 : 8);
-        addPiece(r * 16 + c, pc);
-        if (t === K) kingSq[pc & 8 ? 1 : 0] = r * 16 + c;
+        const pc = t | (ch === ch.toUpperCase() ? 0 : 8), sq = r * 16 + c;
+        addPiece(sq, pc);
+        if (t === K) kingSq[pc & 8 ? 1 : 0] = sq;
         c++;
       }
     });
@@ -130,112 +115,75 @@ function chessAIModule(root) {
     castle = (cs.includes('K') ? 1 : 0) | (cs.includes('Q') ? 2 : 0) | (cs.includes('k') ? 4 : 0) | (cs.includes('q') ? 8 : 0);
     hashLo ^= Z_CASTLE_LO[castle]; hashHi ^= Z_CASTLE_HI[castle];
     ep = -1;
-    if (eps && eps !== '-') {
-      ep = (8 - +eps[1]) * 16 + 'abcdefgh'.indexOf(eps[0]);
-      hashLo ^= Z_EP_LO[ep]; hashHi ^= Z_EP_HI[ep];
-    }
+    if (eps && eps !== '-') { ep = (8 - +eps[1]) * 16 + 'abcdefgh'.indexOf(eps[0]); hashLo ^= Z_EP_LO[ep]; hashHi ^= Z_EP_HI[ep]; }
     half = +h || 0;
-    sp = 0; histPly = 0;
+    sp = histPly = 0;
     histLo[0] = hashLo; histHi[0] = hashHi;
   }
 
   function isAttacked(sq, by) {
-    const bb = by << 3;
-    if (by === 0) {
-      let s = sq + 15; if (!(s & 0x88) && board[s] === P) return true;
-      s = sq + 17; if (!(s & 0x88) && board[s] === P) return true;
-    } else {
-      let s = sq - 15; if (!(s & 0x88) && board[s] === (P | 8)) return true;
-      s = sq - 17; if (!(s & 0x88) && board[s] === (P | 8)) return true;
-    }
-    for (let i = 0; i < 8; i++) {
-      const s = sq + N_DIRS[i];
-      if (!(s & 0x88) && board[s] === (N | bb)) return true;
-    }
-    for (let i = 0; i < 8; i++) {
-      const s = sq + K_DIRS[i];
-      if (!(s & 0x88) && board[s] === (K | bb)) return true;
-    }
-    for (let i = 0; i < 4; i++) {
-      const d = R_DIRS[i];
-      let s = sq + d;
-      while (!(s & 0x88)) {
-        const pc = board[s];
-        if (pc) { if (pc === (R | bb) || pc === (Q | bb)) return true; break; }
-        s += d;
+    const bb = by << 3, p = P | bb, d = by ? -1 : 1;
+    for (const df of [-1, 1]) { const s = sq + d * 16 + df; if (!(s & 0x88) && board[s] === p) return true; }
+    for (const o of N_DIRS) { const s = sq + o; if (!(s & 0x88) && board[s] === (N | bb)) return true; }
+    for (const o of K_DIRS) { const s = sq + o; if (!(s & 0x88) && board[s] === (K | bb)) return true; }
+    const hit = (dirs, a, b) => {
+      for (const o of dirs) {
+        let s = sq + o;
+        while (!(s & 0x88)) { const pc = board[s]; if (pc) { if (pc === a || pc === b) return true; break; } s += o; }
       }
-    }
-    for (let i = 0; i < 4; i++) {
-      const d = B_DIRS[i];
-      let s = sq + d;
-      while (!(s & 0x88)) {
-        const pc = board[s];
-        if (pc) { if (pc === (B | bb) || pc === (Q | bb)) return true; break; }
-        s += d;
-      }
-    }
-    return false;
+      return false;
+    };
+    return hit(R_DIRS, R | bb, Q | bb) || hit(B_DIRS, B | bb, Q | bb);
   }
 
   // Move: from | to<<8 | promoType<<16 | flags<<20
   function genMoves(list, capsOnly) {
     let n = 0;
     const us = side, bit = us << 3;
+    const pushPromos = (from, to) => {
+      list[n++] = from | (to << 8) | (Q << 16);
+      if (!capsOnly) { for (const pr of [R, B, N]) list[n++] = from | (to << 8) | (pr << 16); }
+    };
     for (let sq = 0; sq < 128; sq++) {
       if (sq & 0x88) { sq += 7; continue; }
       const pc = board[sq];
       if (!pc || (pc & 8) !== bit) continue;
       const t = pc & 7;
       if (t === P) {
-        const dir = us === 0 ? -16 : 16, to = sq + dir;
-        const lastRow = us === 0 ? 0 : 7;
+        const dir = us ? 16 : -16, to = sq + dir, lastRow = us ? 7 : 0;
         if (!(to & 0x88) && !board[to]) {
-          if ((to >> 4) === lastRow) {
-            list[n++] = sq | (to << 8) | (Q << 16);
-            if (!capsOnly) { list[n++] = sq | (to << 8) | (R << 16); list[n++] = sq | (to << 8) | (B << 16); list[n++] = sq | (to << 8) | (N << 16); }
-          } else if (!capsOnly) {
+          if ((to >> 4) === lastRow) pushPromos(sq, to);
+          else if (!capsOnly) {
             list[n++] = sq | (to << 8);
             const to2 = to + dir;
-            if ((sq >> 4) === (us === 0 ? 6 : 1) && !board[to2]) list[n++] = sq | (to2 << 8) | (FLAG_DOUBLE << 20);
+            if ((sq >> 4) === (us ? 1 : 6) && !board[to2]) list[n++] = sq | (to2 << 8) | (FLAG_DOUBLE << 20);
           }
         }
         for (let k = -1; k <= 1; k += 2) {
           const c = to + k;
           if (c & 0x88) continue;
           const v = board[c];
-          if (v && (v & 8) !== bit) {
-            if ((c >> 4) === lastRow) {
-              list[n++] = sq | (c << 8) | (Q << 16);
-              if (!capsOnly) { list[n++] = sq | (c << 8) | (R << 16); list[n++] = sq | (c << 8) | (B << 16); list[n++] = sq | (c << 8) | (N << 16); }
-            } else list[n++] = sq | (c << 8);
-          } else if (c === ep) list[n++] = sq | (c << 8) | (FLAG_EP << 20);
+          if (v && (v & 8) !== bit) { if ((c >> 4) === lastRow) pushPromos(sq, c); else list[n++] = sq | (c << 8); }
+          else if (c === ep) list[n++] = sq | (c << 8) | (FLAG_EP << 20);
         }
       } else if (t === N || t === K) {
-        const dirs = t === N ? N_DIRS : K_DIRS;
-        for (let i = 0; i < 8; i++) {
-          const to = sq + dirs[i];
+        for (const o of t === N ? N_DIRS : K_DIRS) {
+          const to = sq + o;
           if (to & 0x88) continue;
           const v = board[to];
           if (v ? (v & 8) !== bit : !capsOnly) list[n++] = sq | (to << 8);
         }
         if (t === K && !capsOnly) {
-          const them = us ^ 1;
-          if (us === 0 && sq === 0x74) {
-            if ((castle & 1) && !board[0x75] && !board[0x76] && !isAttacked(0x74, them) && !isAttacked(0x75, them) && !isAttacked(0x76, them))
-              list[n++] = 0x74 | (0x76 << 8) | (FLAG_CASTLE << 20);
-            if ((castle & 2) && !board[0x73] && !board[0x72] && !board[0x71] && !isAttacked(0x74, them) && !isAttacked(0x73, them) && !isAttacked(0x72, them))
-              list[n++] = 0x74 | (0x72 << 8) | (FLAG_CASTLE << 20);
-          } else if (us === 1 && sq === 0x04) {
-            if ((castle & 4) && !board[0x05] && !board[0x06] && !isAttacked(0x04, them) && !isAttacked(0x05, them) && !isAttacked(0x06, them))
-              list[n++] = 0x04 | (0x06 << 8) | (FLAG_CASTLE << 20);
-            if ((castle & 8) && !board[0x03] && !board[0x02] && !board[0x01] && !isAttacked(0x04, them) && !isAttacked(0x03, them) && !isAttacked(0x02, them))
-              list[n++] = 0x04 | (0x02 << 8) | (FLAG_CASTLE << 20);
+          const them = us ^ 1, kSq = us ? 0x04 : 0x74, ks = us ? 4 : 1, qs = us ? 8 : 2;
+          if (sq === kSq) {
+            if ((castle & ks) && !board[kSq + 1] && !board[kSq + 2] && !isAttacked(kSq, them) && !isAttacked(kSq + 1, them) && !isAttacked(kSq + 2, them))
+              list[n++] = kSq | ((kSq + 2) << 8) | (FLAG_CASTLE << 20);
+            if ((castle & qs) && !board[kSq - 1] && !board[kSq - 2] && !board[kSq - 3] && !isAttacked(kSq, them) && !isAttacked(kSq - 1, them) && !isAttacked(kSq - 2, them))
+              list[n++] = kSq | ((kSq - 2) << 8) | (FLAG_CASTLE << 20);
           }
         }
       } else {
-        const dirs = t === B ? B_DIRS : t === R ? R_DIRS : K_DIRS;
-        for (let i = 0; i < dirs.length; i++) {
-          const d = dirs[i];
+        for (const d of t === B ? B_DIRS : t === R ? R_DIRS : K_DIRS) {
           let to = sq + d;
           while (!(to & 0x88)) {
             const v = board[to];
@@ -257,19 +205,12 @@ function chessAIModule(root) {
     let cap = 0;
     if (ep >= 0) { hashLo ^= Z_EP_LO[ep]; hashHi ^= Z_EP_HI[ep]; }
     hashLo ^= Z_CASTLE_LO[castle]; hashHi ^= Z_CASTLE_HI[castle];
-    if (flag & FLAG_EP) {
-      const capSq = to + (us === 0 ? 16 : -16);
-      cap = board[capSq];
-      removePiece(capSq);
-    } else if (board[to]) {
-      cap = board[to];
-      removePiece(to);
-    }
+    if (flag & FLAG_EP) { const cs = to + (us ? -16 : 16); cap = board[cs]; removePiece(cs); }
+    else if (board[to]) { cap = board[to]; removePiece(to); }
     removePiece(from);
     addPiece(to, promo ? (promo | (us << 3)) : pc);
     if (flag & FLAG_CASTLE) {
-      const rf = to > from ? from + 3 : from - 4, rt = to > from ? from + 1 : from - 1;
-      const rook = board[rf];
+      const rf = to > from ? from + 3 : from - 4, rt = to > from ? from + 1 : from - 1, rook = board[rf];
       removePiece(rf); addPiece(rt, rook);
     }
     if ((pc & 7) === K) kingSq[us] = to;
@@ -277,40 +218,25 @@ function chessAIModule(root) {
     hashLo ^= Z_CASTLE_LO[castle]; hashHi ^= Z_CASTLE_HI[castle];
     ep = -1;
     if (flag & FLAG_DOUBLE) {
-      // Only record an en passant square when a capture is actually possible.
       const enemyPawn = P | ((us ^ 1) << 3);
       if ((!((to - 1) & 0x88) && board[to - 1] === enemyPawn) || (!((to + 1) & 0x88) && board[to + 1] === enemyPawn)) {
-        ep = (from + to) >> 1;
-        hashLo ^= Z_EP_LO[ep]; hashHi ^= Z_EP_HI[ep];
+        ep = (from + to) >> 1; hashLo ^= Z_EP_LO[ep]; hashHi ^= Z_EP_HI[ep];
       }
     }
     half = (pc & 7) === P || cap ? 0 : half + 1;
-    side ^= 1;
-    hashLo ^= Z_SIDE_LO; hashHi ^= Z_SIDE_HI;
-    uCap[sp] = cap;
-    sp++;
+    side ^= 1; hashLo ^= Z_SIDE_LO; hashHi ^= Z_SIDE_HI;
+    uCap[sp++] = cap;
     histPly++; histLo[histPly] = hashLo; histHi[histPly] = hashHi;
   }
 
   function unmake(m) {
     sp--; histPly--;
     const from = m & 0xff, to = (m >> 8) & 0xff, promo = (m >> 16) & 0xf, flag = m >> 20;
-    side ^= 1;
-    const us = side;
-    const moved = board[to];
-    count[moved]--;
-    const orig = promo ? (P | (us << 3)) : moved;
-    board[from] = orig; count[orig]++;
-    board[to] = 0;
-    const cap = uCap[sp];
-    if (cap) {
-      const capSq = flag & FLAG_EP ? to + (us === 0 ? 16 : -16) : to;
-      board[capSq] = cap; count[cap]++;
-    }
-    if (flag & FLAG_CASTLE) {
-      const rf = to > from ? from + 3 : from - 4, rt = to > from ? from + 1 : from - 1;
-      board[rf] = board[rt]; board[rt] = 0;
-    }
+    const us = side ^ 1; side = us;
+    const moved = board[to], orig = promo ? (P | (us << 3)) : moved, cap = uCap[sp];
+    count[moved]--; board[from] = orig; count[orig]++; board[to] = 0;
+    if (cap) { board[flag & FLAG_EP ? to + (us ? -16 : 16) : to] = cap; count[cap]++; }
+    if (flag & FLAG_CASTLE) { const rf = to > from ? from + 3 : from - 4, rt = to > from ? from + 1 : from - 1; board[rf] = board[rt]; board[rt] = 0; }
     if ((orig & 7) === K) kingSq[us] = from;
     castle = uCastle[sp]; ep = uEp[sp]; half = uHalf[sp]; hashLo = uLo[sp]; hashHi = uHi[sp];
     mgW = uMgW[sp]; mgB = uMgB[sp]; egW = uEgW[sp]; egB = uEgB[sp]; phase = uPh[sp];
@@ -319,8 +245,7 @@ function chessAIModule(root) {
   function makeNull() {
     uEp[sp] = ep; uLo[sp] = hashLo; uHi[sp] = hashHi; uHalf[sp] = half;
     if (ep >= 0) { hashLo ^= Z_EP_LO[ep]; hashHi ^= Z_EP_HI[ep]; }
-    ep = -1; side ^= 1; half++;
-    hashLo ^= Z_SIDE_LO; hashHi ^= Z_SIDE_HI;
+    ep = -1; side ^= 1; half++; hashLo ^= Z_SIDE_LO; hashHi ^= Z_SIDE_HI;
     sp++; histPly++; histLo[histPly] = hashLo; histHi[histPly] = hashHi;
   }
   function unmakeNull() {
@@ -329,6 +254,7 @@ function chessAIModule(root) {
   }
 
   const inCheck = () => isAttacked(kingSq[side], side ^ 1);
+  const hasPieces = (s) => { const b = s << 3; return count[N | b] + count[B | b] + count[R | b] + count[Q | b] > 0; };
 
   function isRepetition() {
     for (let i = histPly - 2, stop = histPly - half; i >= 0 && i >= stop; i -= 2) {
@@ -336,69 +262,50 @@ function chessAIModule(root) {
     }
     return false;
   }
-
   function insufficient() {
     if (count[P] || count[P | 8] || count[R] || count[R | 8] || count[Q] || count[Q | 8]) return false;
     return count[N] + count[B] <= 1 && count[N | 8] + count[B | 8] <= 1;
   }
-
-  const hasPieces = (s) => {
-    const b = s << 3;
-    return count[N | b] + count[B | b] + count[R | b] + count[Q | b] > 0;
-  };
 
   function evaluate() {
     const ph = phase > 24 ? 24 : phase;
     let s = ((mgW - mgB) * ph + (egW - egB) * (24 - ph)) / 24;
     if (count[B] >= 2) s += 30;
     if (count[B | 8] >= 2) s -= 30;
-    // Mop-up: with no pawns left, drive the losing king to the edge and bring ours closer.
     if (!count[P] && !count[P | 8] && Math.abs(s) > 300) {
-      const strong = s > 0 ? 0 : 1, weak = strong ^ 1;
-      const wk = kingSq[weak], sk = kingSq[strong];
+      const strong = s > 0 ? 0 : 1, wk = kingSq[strong ^ 1], sk = kingSq[strong];
       const wr = wk >> 4, wc = wk & 7;
-      const centerDist = Math.max(3 - wr, wr - 4) + Math.max(3 - wc, wc - 4);
-      const kingDist = Math.abs(wr - (sk >> 4)) + Math.abs(wc - (sk & 7));
-      const bonus = centerDist * 10 + (14 - kingDist) * 4;
-      s += strong === 0 ? bonus : -bonus;
+      const bonus = (Math.max(3 - wr, wr - 4) + Math.max(3 - wc, wc - 4)) * 10 + (14 - (Math.abs(wr - (sk >> 4)) + Math.abs(wc - (sk & 7)))) * 4;
+      s += strong ? -bonus : bonus;
     }
-    s = side === 0 ? s : -s;
-    return (s | 0) + 10;
+    return ((side ? -s : s) | 0) + 10;
   }
 
-  // ---- Search ----
   const TT_SIZE = 1 << 20, TT_MASK = TT_SIZE - 1;
   const ttLock = new Int32Array(TT_SIZE), ttMove = new Int32Array(TT_SIZE), ttScore = new Int32Array(TT_SIZE);
   const ttDepth = new Int8Array(TT_SIZE), ttFlag = new Uint8Array(TT_SIZE);
-  const killers = new Int32Array(MAXPLY * 2);
-  const history = new Int32Array(128 * 128);
+  const killers = new Int32Array(MAXPLY * 2), history = new Int32Array(128 * 128);
   const moveLists = [], scoreLists = [];
-  for (let i = 0; i < MAXPLY + 1; i++) { moveLists.push(new Int32Array(256)); scoreLists.push(new Int32Array(256)); }
+  for (let i = 0; i <= MAXPLY; i++) { moveLists.push(new Int32Array(256)); scoreLists.push(new Int32Array(256)); }
   let nodes = 0, deadline = 0, stopped = false, canStop = false, nodeLimit = Infinity;
 
   function scoreMoves(list, scores, n, ttm, ply) {
     const k1 = killers[ply * 2], k2 = killers[ply * 2 + 1];
     for (let i = 0; i < n; i++) {
-      const m = list[i];
-      const from = m & 0xff, to = (m >> 8) & 0xff;
-      if (m === ttm) scores[i] = 3000000;
-      else if (board[to] || (m >> 20) & FLAG_EP) {
-        scores[i] = 2000000 + ORDER_VAL[board[to] & 7 || P] * 10 - ORDER_VAL[board[from] & 7] / 10;
-      } else if ((m >> 16) & 0xf) scores[i] = 1900000;
-      else if (m === k1) scores[i] = 1800000;
-      else if (m === k2) scores[i] = 1700000;
-      else scores[i] = history[from * 128 + to];
+      const m = list[i], from = m & 0xff, to = (m >> 8) & 0xff;
+      scores[i] = m === ttm ? 3000000
+        : board[to] || (m >> 20) & FLAG_EP ? 2000000 + ORDER_VAL[board[to] & 7 || P] * 10 - ORDER_VAL[board[from] & 7] / 10
+        : (m >> 16) & 0xf ? 1900000 : m === k1 ? 1800000 : m === k2 ? 1700000 : history[from * 128 + to];
     }
   }
   function pickNext(list, scores, i, n) {
     let best = i;
     for (let j = i + 1; j < n; j++) if (scores[j] > scores[best]) best = j;
     if (best !== i) {
-      const m = list[i]; list[i] = list[best]; list[best] = m;
+      const t = list[i]; list[i] = list[best]; list[best] = t;
       const s = scores[i]; scores[i] = scores[best]; scores[best] = s;
     }
   }
-
   function checkTime() {
     if (canStop && ((nodes & 2047) === 0 && Date.now() > deadline || nodes > nodeLimit)) stopped = true;
   }
@@ -410,14 +317,12 @@ function chessAIModule(root) {
     if (stand >= beta) return stand;
     if (stand > alpha) alpha = stand;
     if (ply >= MAXPLY) return stand;
-    const list = moveLists[ply], scores = scoreLists[ply];
-    const n = genMoves(list, true);
+    const list = moveLists[ply], scores = scoreLists[ply], n = genMoves(list, true);
     scoreMoves(list, scores, n, 0, ply);
     for (let i = 0; i < n; i++) {
       pickNext(list, scores, i, n);
       const m = list[i];
-      const victim = board[(m >> 8) & 0xff] & 7 || P;
-      if (!((m >> 16) & 0xf) && stand + ORDER_VAL[victim] + 200 < alpha) continue;
+      if (!((m >> 16) & 0xf) && stand + ORDER_VAL[board[(m >> 8) & 0xff] & 7 || P] + 200 < alpha) continue;
       make(m);
       if (isAttacked(kingSq[side ^ 1], side)) { unmake(m); continue; }
       const v = -qsearch(-beta, -alpha, ply + 1);
@@ -466,25 +371,21 @@ function chessAIModule(root) {
       }
     }
 
-    const list = moveLists[ply], scores = scoreLists[ply];
-    const n = genMoves(list, false);
+    const list = moveLists[ply], scores = scoreLists[ply], n = genMoves(list, false);
     scoreMoves(list, scores, n, ttm, ply);
     const origAlpha = alpha;
     let best = -INF, bestMove = 0, legal = 0;
     for (let i = 0; i < n; i++) {
       pickNext(list, scores, i, n);
-      const m = list[i];
-      const quiet = !board[(m >> 8) & 0xff] && !((m >> 16) & 0xf) && !((m >> 20) & FLAG_EP);
+      const m = list[i], quiet = !board[(m >> 8) & 0xff] && !((m >> 16) & 0xf) && !((m >> 20) & FLAG_EP);
       make(m);
       if (isAttacked(kingSq[side ^ 1], side)) { unmake(m); continue; }
       legal++;
-      let v;
+      let v, r = 0;
       if (legal === 1) v = -search(-beta, -alpha, depth - 1, ply + 1, true);
       else {
-        let r = 0;
         if (depth >= 3 && legal > 3 && quiet && !check && !inCheck()) {
-          r = 1 + (legal > 8 ? 1 : 0) + (depth >= 7 ? 1 : 0) - (pv ? 1 : 0);
-          if (r < 0) r = 0;
+          r = Math.max(0, 1 + (legal > 8 ? 1 : 0) + (depth >= 7 ? 1 : 0) - (pv ? 1 : 0));
         }
         v = -search(-alpha - 1, -alpha, depth - 1 - r, ply + 1, true);
         if (v > alpha && r > 0) v = -search(-alpha - 1, -alpha, depth - 1, ply + 1, true);
@@ -519,8 +420,7 @@ function chessAIModule(root) {
   }
 
   function legalRootMoves() {
-    const list = new Int32Array(256), out = [];
-    const n = genMoves(list, false);
+    const list = new Int32Array(256), out = [], n = genMoves(list, false);
     for (let i = 0; i < n; i++) {
       make(list[i]);
       if (!isAttacked(kingSq[side ^ 1], side)) out.push(list[i]);
@@ -541,53 +441,37 @@ function chessAIModule(root) {
     }
   }
 
-  // Search every root move; moves within `window` of the best get exact scores.
-  // Returns root moves sorted best first with their scores (side-to-move view).
   function rootSearch(moves, depth, window) {
     const res = [];
     let bestV = -INF;
     for (let i = 0; i < moves.length; i++) {
       const m = moves[i];
       make(m);
-      let v;
-      if (i === 0) v = -search(-INF, INF, depth - 1, 1, true);
-      else {
-        const floor = Math.max(bestV - window, -INF + 1);
-        v = -search(-floor - 1, -floor, depth - 1, 1, true);
-        if (v > floor && !stopped) v = -search(-INF, -floor, depth - 1, 1, true);
-      }
+      let v = i === 0 ? -search(-INF, INF, depth - 1, 1, true) : -search(-Math.max(bestV - window, -INF + 1) - 1, -Math.max(bestV - window, -INF + 1), depth - 1, 1, true);
+      if (i > 0 && v > Math.max(bestV - window, -INF + 1) && !stopped) v = -search(-INF, -Math.max(bestV - window, -INF + 1), depth - 1, 1, true);
       unmake(m);
       if (stopped) return null;
       res.push({ m, v });
       if (v > bestV) bestV = v;
     }
-    res.sort((a, b) => b.v - a.v);
-    return res;
+    return res.sort((a, b) => b.v - a.v);
   }
 
   // opts: { fen, moves, timeMs, maxDepth, noise, window, nodes }
-  // noise: random 0..noise centipawns added to each candidate's score (weakens play).
   function think(opts) {
     setPosition(opts.fen, opts.moves);
-    const start = Date.now();
-    const timeMs = opts.timeMs || 1000;
-    deadline = start + timeMs;
-    nodeLimit = opts.nodes || Infinity;
-    nodes = 0; stopped = false; canStop = false;
-    killers.fill(0);
+    const start = Date.now(), timeMs = opts.timeMs || 1000;
+    deadline = start + timeMs; nodeLimit = opts.nodes || Infinity;
+    nodes = 0; stopped = canStop = false; killers.fill(0);
     for (let i = 0; i < history.length; i++) history[i] >>= 3;
     let moves = legalRootMoves();
     if (!moves.length) return { move: null, score: inCheck() ? -MATE : 0, depth: 0, nodes: 0, lines: [] };
-    const noise = opts.noise || 0;
-    const window = Math.max(noise, opts.window || 0);
+    const noise = opts.noise || 0, window = Math.max(noise, opts.window || 0), maxDepth = Math.min(opts.maxDepth || 64, MAXPLY - 10);
     let result = null, depth = 0;
-    const maxDepth = Math.min(opts.maxDepth || 64, MAXPLY - 10);
     for (let d = 1; d <= maxDepth; d++) {
       const r = rootSearch(moves, d, window);
       if (!r) break;
-      result = r; depth = d;
-      moves = r.map((x) => x.m);
-      canStop = true;
+      result = r; depth = d; moves = r.map((x) => x.m); canStop = true;
       if (Math.abs(r[0].v) > MATE_BOUND && d > 4) break;
       if (Date.now() - start > timeMs * 0.45) break;
     }
@@ -609,8 +493,7 @@ function chessAIModule(root) {
 
   function perft(depth) {
     if (depth === 0) return 1;
-    const list = new Int32Array(256);
-    const n = genMoves(list, false);
+    const list = new Int32Array(256), n = genMoves(list, false);
     let total = 0;
     for (let i = 0; i < n; i++) {
       make(list[i]);
@@ -620,7 +503,6 @@ function chessAIModule(root) {
     return total;
   }
 
-  // Playing strength presets, calibrated against Stockfish's UCI_Elo (see calibrate.js).
   const LEVELS = [
     { elo: 1000, maxDepth: 1, noise: 90, timeMs: 5000 },
     { elo: 1200, maxDepth: 2, noise: 150, timeMs: 5000 },
@@ -630,14 +512,8 @@ function chessAIModule(root) {
     { elo: 2000, maxDepth: 5, noise: 0, timeMs: 5000 },
     { elo: 2200, maxDepth: 6, noise: 0, timeMs: 5000 },
   ];
-  const MATE_SCORE = MATE;
 
-  const api = {
-    think, LEVELS, MATE: MATE_SCORE, MATE_BOUND,
-    perft: (fen, depth) => { setFEN(fen); return perft(depth); },
-    play: (fen, moves, level) => think({ fen, moves, ...level }),
-  };
-
+  const api = { think, LEVELS, MATE, MATE_BOUND, perft: (fen, depth) => { setFEN(fen); return perft(depth); } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else if (typeof importScripts === 'function' && typeof window === 'undefined') {
     root.onmessage = (e) => {

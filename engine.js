@@ -9,11 +9,12 @@
   const ROOK_DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const BISHOP_DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
   const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const CORNERS = { 63: 'wK', 56: 'wQ', 7: 'bK', 0: 'bQ' };
 
   const other = (c) => (c === 'w' ? 'b' : 'w');
-  const sq = (r, c) => r * 8 + c;
+  const sq = (r, c) => (r << 3) | c;
   const onBoard = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
-  const name = (i) => FILES[i % 8] + (8 - Math.floor(i / 8));
+  const name = (i) => FILES[i & 7] + (8 - (i >> 3));
 
   function fromFEN(fen) {
     const [placement, turn, castle, ep, half, full] = fen.trim().split(/\s+/);
@@ -22,23 +23,14 @@
       let c = 0;
       for (const ch of row) {
         if (/\d/.test(ch)) c += +ch;
-        else {
-          board[sq(r, c)] = { t: ch.toLowerCase(), c: ch === ch.toUpperCase() ? 'w' : 'b' };
-          c++;
-        }
+        else { board[sq(r, c++)] = { t: ch.toLowerCase(), c: ch === ch.toUpperCase() ? 'w' : 'b' }; }
       }
     });
     const state = {
-      board,
-      turn: turn || 'w',
-      castling: {
-        wK: castle.includes('K'), wQ: castle.includes('Q'),
-        bK: castle.includes('k'), bQ: castle.includes('q'),
-      },
+      board, turn: turn || 'w',
+      castling: { wK: castle.includes('K'), wQ: castle.includes('Q'), bK: castle.includes('k'), bQ: castle.includes('q') },
       ep: ep && ep !== '-' ? sq(8 - +ep[1], FILES.indexOf(ep[0])) : -1,
-      halfmove: +half || 0,
-      fullmove: +full || 1,
-      positions: {},
+      halfmove: +half || 0, fullmove: +full || 1, positions: {},
     };
     state.positions[positionKey(state)] = 1;
     return state;
@@ -57,70 +49,51 @@
       if (empty) out += empty;
       if (r < 7) out += '/';
     }
-    const cs = (s.castling.wK ? 'K' : '') + (s.castling.wQ ? 'Q' : '') +
-      (s.castling.bK ? 'k' : '') + (s.castling.bQ ? 'q' : '');
+    const cs = (s.castling.wK ? 'K' : '') + (s.castling.wQ ? 'Q' : '') + (s.castling.bK ? 'k' : '') + (s.castling.bQ ? 'q' : '');
     return `${out} ${s.turn} ${cs || '-'} ${s.ep >= 0 ? name(s.ep) : '-'} ${s.halfmove} ${s.fullmove}`;
   }
 
-  // Key used for threefold repetition: placement, side to move, castling, and en passant
-  // only when an en passant capture is actually possible.
+  // Key for threefold repetition: placement, side to move, castling, and ep only if an adjacent pawn can capture.
   function positionKey(s) {
     const parts = toFEN(s).split(' ');
     let ep = '-';
     if (s.ep >= 0) {
-      const dir = s.turn === 'w' ? 1 : -1; // row offset from ep square to capturing pawns
-      const r = Math.floor(s.ep / 8) + dir, c = s.ep % 8;
+      const r = (s.ep >> 3) + (s.turn === 'w' ? 1 : -1), c = s.ep & 7;
       for (const dc of [-1, 1]) {
         const p = onBoard(r, c + dc) && s.board[sq(r, c + dc)];
-        if (p && p.t === 'p' && p.c === s.turn) ep = name(s.ep);
+        if (p && p.t === 'p' && p.c === s.turn) { ep = name(s.ep); break; }
       }
     }
     return `${parts[0]} ${parts[1]} ${parts[2]} ${ep}`;
   }
 
   function isAttacked(board, i, by) {
-    const r = Math.floor(i / 8), c = i % 8;
-    const pr = by === 'w' ? r + 1 : r - 1; // attacking pawns sit one row "behind" from their view
-    for (const dc of [-1, 1]) {
-      if (onBoard(pr, c + dc)) {
-        const p = board[sq(pr, c + dc)];
-        if (p && p.c === by && p.t === 'p') return true;
-      }
+    const r = i >> 3, c = i & 7, pr = by === 'w' ? r + 1 : r - 1;
+    for (let dc = -1; dc <= 1; dc += 2) {
+      if (onBoard(pr, c + dc)) { const p = board[sq(pr, c + dc)]; if (p && p.c === by && p.t === 'p') return true; }
     }
     for (const [dr, dc] of KNIGHT) {
-      if (onBoard(r + dr, c + dc)) {
-        const p = board[sq(r + dr, c + dc)];
-        if (p && p.c === by && p.t === 'n') return true;
-      }
+      if (onBoard(r + dr, c + dc)) { const p = board[sq(r + dr, c + dc)]; if (p && p.c === by && p.t === 'n') return true; }
     }
     for (const [dr, dc] of KING) {
-      if (onBoard(r + dr, c + dc)) {
-        const p = board[sq(r + dr, c + dc)];
-        if (p && p.c === by && p.t === 'k') return true;
-      }
+      if (onBoard(r + dr, c + dc)) { const p = board[sq(r + dr, c + dc)]; if (p && p.c === by && p.t === 'k') return true; }
     }
-    const slide = (dirs, types) => {
+    const slide = (dirs, t1, t2) => {
       for (const [dr, dc] of dirs) {
         let rr = r + dr, cc = c + dc;
-        while (onBoard(rr, cc)) {
-          const p = board[sq(rr, cc)];
-          if (p) {
-            if (p.c === by && types.includes(p.t)) return true;
-            break;
-          }
+        while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) {
+          const p = board[(rr << 3) | cc];
+          if (p) { if (p.c === by && (p.t === t1 || p.t === t2)) return true; break; }
           rr += dr; cc += dc;
         }
       }
       return false;
     };
-    return slide(ROOK_DIRS, 'rq') || slide(BISHOP_DIRS, 'bq');
+    return slide(ROOK_DIRS, 'r', 'q') || slide(BISHOP_DIRS, 'b', 'q');
   }
 
   function kingSquare(board, color) {
-    for (let i = 0; i < 64; i++) {
-      const p = board[i];
-      if (p && p.t === 'k' && p.c === color) return i;
-    }
+    for (let i = 0; i < 64; i++) { const p = board[i]; if (p && p.t === 'k' && p.c === color) return i; }
     return -1;
   }
 
@@ -130,28 +103,25 @@
   }
 
   function pseudoMoves(s) {
-    const moves = [];
-    const { board, turn } = s;
-    const add = (from, to, extra = {}) => {
-      const r = Math.floor(to / 8);
+    const moves = [], { board, turn } = s, opp = other(turn);
+    const add = (from, to, extra) => {
+      const r = to >> 3;
       if (board[from].t === 'p' && (r === 0 || r === 7)) {
-        for (const promo of ['q', 'r', 'b', 'n']) moves.push({ from, to, promo, ...extra });
-      } else moves.push({ from, to, ...extra });
+        for (const promo of ['q', 'r', 'b', 'n']) moves.push(extra ? { from, to, promo, ...extra } : { from, to, promo });
+      } else moves.push(extra ? { from, to, ...extra } : { from, to });
     };
 
     for (let i = 0; i < 64; i++) {
       const p = board[i];
       if (!p || p.c !== turn) continue;
-      const r = Math.floor(i / 8), c = i % 8;
-
+      const r = i >> 3, c = i & 7;
       if (p.t === 'p') {
-        const dir = turn === 'w' ? -1 : 1;
-        const startRow = turn === 'w' ? 6 : 1;
+        const dir = turn === 'w' ? -1 : 1, startRow = turn === 'w' ? 6 : 1;
         if (onBoard(r + dir, c) && !board[sq(r + dir, c)]) {
           add(i, sq(r + dir, c));
           if (r === startRow && !board[sq(r + 2 * dir, c)]) moves.push({ from: i, to: sq(r + 2 * dir, c), double: true });
         }
-        for (const dc of [-1, 1]) {
+        for (let dc = -1; dc <= 1; dc += 2) {
           if (!onBoard(r + dir, c + dc)) continue;
           const t = sq(r + dir, c + dc);
           if (board[t] && board[t].c !== turn) add(i, t);
@@ -165,12 +135,8 @@
         }
         if (p.t === 'k') {
           const row = turn === 'w' ? 7 : 0;
-          const opp = other(turn);
           if (i === sq(row, 4) && !isAttacked(board, i, opp)) {
-            const rookAt = (col) => {
-              const q = board[sq(row, col)];
-              return q && q.t === 'r' && q.c === turn;
-            };
+            const rookAt = (col) => { const q = board[sq(row, col)]; return q && q.t === 'r' && q.c === turn; };
             if (s.castling[turn + 'K'] && rookAt(7) && !board[sq(row, 5)] && !board[sq(row, 6)] &&
               !isAttacked(board, sq(row, 5), opp) && !isAttacked(board, sq(row, 6), opp)) {
               moves.push({ from: i, to: sq(row, 6), castle: 'K' });
@@ -185,12 +151,9 @@
         const dirs = p.t === 'r' ? ROOK_DIRS : p.t === 'b' ? BISHOP_DIRS : ROOK_DIRS.concat(BISHOP_DIRS);
         for (const [dr, dc] of dirs) {
           let rr = r + dr, cc = c + dc;
-          while (onBoard(rr, cc)) {
-            const t = sq(rr, cc);
-            if (board[t]) {
-              if (board[t].c !== turn) moves.push({ from: i, to: t });
-              break;
-            }
+          while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) {
+            const t = (rr << 3) | cc;
+            if (board[t]) { if (board[t].c !== turn) moves.push({ from: i, to: t }); break; }
             moves.push({ from: i, to: t });
             rr += dr; cc += dc;
           }
@@ -202,38 +165,51 @@
 
   // Applies a move without legality checks or repetition bookkeeping.
   function applyRaw(s, m) {
-    const board = s.board.slice();
-    const piece = board[m.from];
-    const captured = m.enPassant ? board[m.to + (s.turn === 'w' ? 8 : -8)] : board[m.to];
+    const board = s.board.slice(), piece = board[m.from], epOff = s.turn === 'w' ? 8 : -8;
+    const captured = m.enPassant ? board[m.to + epOff] : board[m.to];
     board[m.to] = m.promo ? { t: m.promo, c: piece.c } : piece;
     board[m.from] = null;
-    if (m.enPassant) board[m.to + (s.turn === 'w' ? 8 : -8)] = null;
+    if (m.enPassant) board[m.to + epOff] = null;
     if (m.castle) {
-      const row = Math.floor(m.from / 8);
-      const [rf, rt] = m.castle === 'K' ? [7, 5] : [0, 3];
-      board[sq(row, rt)] = board[sq(row, rf)];
-      board[sq(row, rf)] = null;
+      const row = m.from >> 3, rf = m.castle === 'K' ? 7 : 0, rt = m.castle === 'K' ? 5 : 3;
+      board[sq(row, rt)] = board[sq(row, rf)]; board[sq(row, rf)] = null;
     }
-    const castling = { ...s.castling };
-    if (piece.t === 'k') { castling[piece.c + 'K'] = false; castling[piece.c + 'Q'] = false; }
-    const corners = { 63: 'wK', 56: 'wQ', 7: 'bK', 0: 'bQ' };
-    if (corners[m.from]) castling[corners[m.from]] = false;
-    if (corners[m.to]) castling[corners[m.to]] = false;
-
+    let castling = s.castling;
+    const cf = CORNERS[m.from], ct = CORNERS[m.to];
+    if (piece.t === 'k' || cf || ct) {
+      castling = { wK: s.castling.wK, wQ: s.castling.wQ, bK: s.castling.bK, bQ: s.castling.bQ };
+      if (piece.t === 'k') { castling[piece.c + 'K'] = false; castling[piece.c + 'Q'] = false; }
+      if (cf) castling[cf] = false;
+      if (ct) castling[ct] = false;
+    }
     return {
-      board,
-      turn: other(s.turn),
-      castling,
-      ep: m.double ? (m.from + m.to) / 2 : -1,
+      board, turn: other(s.turn), castling,
+      ep: m.double ? (m.from + m.to) >> 1 : -1,
       halfmove: piece.t === 'p' || captured ? 0 : s.halfmove + 1,
       fullmove: s.turn === 'b' ? s.fullmove + 1 : s.fullmove,
-      positions: s.positions,
-      captured: captured || null,
+      positions: s.positions, captured: captured || null,
     };
   }
 
+  function leavesInCheck(s, m, k, opp) {
+    const b = s.board, piece = b[m.from], cap = b[m.to], epOff = s.turn === 'w' ? 8 : -8;
+    let epCap = null, epSq = -1, rf = -1, rt = -1, rook = null;
+    b[m.to] = m.promo ? { t: m.promo, c: piece.c } : piece; b[m.from] = null;
+    if (m.enPassant) { epSq = m.to + epOff; epCap = b[epSq]; b[epSq] = null; }
+    if (m.castle) { const row = m.from >> 3; rf = sq(row, m.castle === 'K' ? 7 : 0); rt = sq(row, m.castle === 'K' ? 5 : 3); rook = b[rf]; b[rt] = rook; b[rf] = null; }
+    const bad = isAttacked(b, k === m.from ? m.to : k, opp);
+    b[m.from] = piece; b[m.to] = cap;
+    if (epSq >= 0) b[epSq] = epCap;
+    if (rf >= 0) { b[rf] = rook; b[rt] = null; }
+    return bad;
+  }
+
   function legalMoves(s) {
-    return pseudoMoves(s).filter((m) => !inCheck(applyRaw(s, m), s.turn));
+    const moves = pseudoMoves(s), turn = s.turn, opp = other(turn);
+    let k = kingSquare(s.board, turn);
+    const out = [];
+    for (let i = 0; i < moves.length; i++) if (!leavesInCheck(s, moves[i], k, opp)) out.push(moves[i]);
+    return out;
   }
 
   function makeMove(s, m) {
@@ -251,11 +227,9 @@
       const p = board[i];
       if (!p || p.t === 'k') continue;
       if (p.t === 'p' || p.t === 'r' || p.t === 'q') return false;
-      minors.push({ t: p.t, color: (Math.floor(i / 8) + (i % 8)) % 2 });
+      minors.push({ t: p.t, color: ((i >> 3) + (i & 7)) & 1 });
     }
-    if (minors.length <= 1) return true;
-    // Any number of bishops all on the same square color cannot mate.
-    return minors.every((m) => m.t === 'b' && m.color === minors[0].color);
+    return minors.length <= 1 || minors.every((m) => m.t === 'b' && m.color === minors[0].color);
   }
 
   // Returns { over, result: 'checkmate'|'stalemate'|'fifty'|'repetition'|'material'|null, winner, check }
@@ -272,33 +246,39 @@
     return { over: false, result: null, winner: null, check };
   }
 
-  function san(s, m) {
+  function san(s, m, preLegal) {
     const p = s.board[m.from];
     let out;
     if (m.castle) out = m.castle === 'K' ? 'O-O' : 'O-O-O';
     else {
       const capture = !!s.board[m.to] || m.enPassant;
       if (p.t === 'p') {
-        out = (capture ? FILES[m.from % 8] + 'x' : '') + name(m.to) + (m.promo ? '=' + m.promo.toUpperCase() : '');
+        out = (capture ? FILES[m.from & 7] + 'x' : '') + name(m.to) + (m.promo ? '=' + m.promo.toUpperCase() : '');
       } else {
-        const twins = legalMoves(s).filter((o) => o.to === m.to && o.from !== m.from && s.board[o.from].t === p.t);
+        let twins = preLegal;
+        if (!twins) {
+          let sameCount = 0;
+          for (let i = 0; i < 64; i++) { const q = s.board[i]; if (q && q.c === p.c && q.t === p.t && ++sameCount > 1) break; }
+          twins = sameCount > 1 ? legalMoves(s) : null;
+        }
         let dis = '';
-        if (twins.length) {
-          const sameFile = twins.some((o) => o.from % 8 === m.from % 8);
-          const sameRank = twins.some((o) => Math.floor(o.from / 8) === Math.floor(m.from / 8));
-          if (!sameFile) dis = FILES[m.from % 8];
-          else if (!sameRank) dis = name(m.from)[1];
-          else dis = name(m.from);
+        if (twins) {
+          const amb = twins.filter((o) => o.to === m.to && o.from !== m.from && s.board[o.from].t === p.t);
+          if (amb.length) {
+            const sameFile = amb.some((o) => (o.from & 7) === (m.from & 7));
+            const sameRank = amb.some((o) => (o.from >> 3) === (m.from >> 3));
+            dis = !sameFile ? FILES[m.from & 7] : !sameRank ? name(m.from)[1] : name(m.from);
+          }
         }
         out = p.t.toUpperCase() + dis + (capture ? 'x' : '') + name(m.to);
       }
     }
-    const next = makeMove(s, m);
+    const next = applyRaw(s, m);
     if (inCheck(next)) out += legalMoves(next).length ? '+' : '#';
     return out;
   }
 
-  // ---- Simple computer opponent: alpha-beta over material + piece-square bonuses ----
+  // Simple built-in opponent: alpha-beta over material + piece-square bonuses
   const VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
   const CENTER = [0, 1, 2, 3, 3, 2, 1, 0];
 
@@ -307,9 +287,8 @@
     for (let i = 0; i < 64; i++) {
       const p = s.board[i];
       if (!p) continue;
-      const r = Math.floor(i / 8), c = i % 8;
+      const r = i >> 3, c = i & 7, homeRow = p.c === 'w' ? 7 : 0;
       let v = VALUE[p.t];
-      const homeRow = p.c === 'w' ? 7 : 0;
       if (p.t === 'n' || p.t === 'b') v += (CENTER[r] + CENTER[c]) * 5 - (r === homeRow ? 15 : 0);
       if (p.t === 'p') v += (p.c === 'w' ? 6 - r : r - 1) * (2 + CENTER[c] * 4);
       if (p.t === 'q') v += (CENTER[r] + CENTER[c]) * 2;
@@ -353,7 +332,6 @@
   }
 
   function bestMove(s, depth = 3) {
-    // Shuffle first so equally good moves vary between games (the sort is stable).
     const moves = legalMoves(s);
     for (let i = moves.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -363,7 +341,6 @@
     let best = null, bestScore = -Infinity, alpha = -Infinity;
     for (const m of moves) {
       const next = makeMove(s, m);
-      // Avoid walking into a repetition draw when ahead.
       const v = (next.positions[positionKey(next)] >= 3) ? 0 : -negamax(next, depth - 1, -Infinity, -alpha, 1);
       if (v > bestScore) { bestScore = v; best = m; }
       if (v > alpha) alpha = v;
@@ -376,12 +353,11 @@
     const moves = legalMoves(s);
     if (depth === 1) return moves.length;
     let n = 0;
-    for (const m of moves) n += perft(applyRaw(s, m), depth - 1);
+    for (let i = 0; i < moves.length; i++) n += perft(applyRaw(s, moves[i]), depth - 1);
     return n;
   }
 
-  // Reads a PGN (as exported by chess.com or lichess): header tags plus the main line.
-  // Comments, variations, NAGs and annotation marks are skipped. Throws on an illegal move.
+  // Reads a PGN (chess.com / lichess): header tags plus the main line. Throws on an illegal move.
   function parsePGN(text) {
     const tags = {};
     text = text.replace(/\[(\w+)\s+"((?:[^"\\]|\\.)*)"\]/g, (_, k, v) => { tags[k] = v.replace(/\\(.)/g, '$1'); return ' '; });
@@ -395,7 +371,17 @@
       if (!tok || /^\d+\.+$/.test(tok) || /^\$\d+$/.test(tok) || /^(1-0|0-1|1\/2-1\/2|\*)$/.test(tok)) continue;
       const want = clean(tok.replace(/^\d+\.+/, ''));
       if (!want) continue;
-      const m = legalMoves(s).find((o) => clean(san(s, o)) === want);
+      const legal = legalMoves(s);
+      const isCastle = want === 'O-O' || want === 'O-O-O';
+      const eq = want.indexOf('=');
+      const dest = isCastle ? '' : (eq >= 0 ? want.slice(eq - 2, eq) : want.slice(-2));
+      let m = null;
+      for (let i = 0; i < legal.length; i++) {
+        const o = legal[i];
+        if (isCastle ? (want === 'O-O' ? o.castle === 'K' : o.castle === 'Q') : (!o.castle && (eq >= 0 ? (o.promo && want[eq + 1].toLowerCase() === o.promo) : !o.promo) && name(o.to) === dest)) {
+          if (clean(san(s, o, legal)) === want) { m = o; break; }
+        }
+      }
       if (!m) throw new Error(`Move ${Math.floor(moves.length / 2) + 1}${moves.length % 2 ? '…' : '.'} ${want} is not legal in this position.`);
       moves.push(m);
       s = makeMove(s, m);

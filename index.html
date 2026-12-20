@@ -5,48 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stone Chess</title>
 <style>
-  /* Dark theme in the style of chess.com's analysis screens */
   :root {
-    color-scheme: dark;
-    --bg: #312e2b;
-    --panel: #262522;
-    --panel-2: #21201d;
-    --panel-3: #3c3a37;
-    --hover: #464441;
-    --line: #3d3a36;
-    --text: #ffffff;
-    --text-2: #c3c2c1;
-    --muted: #989795;
-    --accent: #81b64c;
-    --accent-hi: #a3d160;
-    --accent-shadow: #45753c;
-    --frame: #1b1b1b;
-    --coord-light: #7fa65a;
-    --coord-dark: #ece8de;
-    --select: rgba(255, 255, 51, 0.35);
-    --last: rgba(255, 255, 51, 0.3);
-    --dot: rgba(0, 0, 0, 0.32);
-    --danger: #e0503c;
-    --bar-h: 52px;
-    /* The board fills the window height, like chess.com */
+    color-scheme: dark; --bg: #312e2b; --panel: #262522; --panel-2: #21201d; --panel-3: #3c3a37;
+    --hover: #464441; --line: #3d3a36; --text: #ffffff; --text-2: #c3c2c1; --muted: #989795;
+    --accent: #81b64c; --accent-hi: #a3d160; --accent-shadow: #45753c; --frame: #1b1b1b;
+    --coord-light: #7fa65a; --coord-dark: #ece8de; --select: rgba(255,255,51,.35);
+    --last: rgba(255,255,51,.3); --dot: rgba(0,0,0,.32); --danger: #e0503c; --bar-h: 52px;
     --board: min(calc(100vh - 2 * var(--bar-h) - 40px), calc(100vw - 500px), 760px);
   }
   * { box-sizing: border-box; }
   html { background: var(--bg); }
-  body {
-    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
-    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
-    display: flex; justify-content: center; align-items: flex-start; padding: 20px 16px;
-  }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); display: flex; justify-content: center; align-items: flex-start; padding: 20px 16px;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif; }
   .app { display: flex; gap: 20px; align-items: flex-start; }
   .board-col { width: calc(var(--board) + 34px); flex: none; }
   .board-row { display: flex; gap: 8px; align-items: stretch; }
 
-  /* Player bars above and below the board */
   .player { display: flex; align-items: center; gap: 10px; height: var(--bar-h); padding: 6px 0 6px 34px; min-width: 0; }
   .avatar { width: 40px; height: 40px; border-radius: 4px; background: #e8e6e3; flex: none; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
-  .avatar svg { width: 34px; height: 34px; }
   .avatar.b { background: #4b4847; }
+  .avatar svg { width: 34px; height: 34px; }
   .pinfo { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .pname { font-weight: 700; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pname .rating { font-weight: 400; color: var(--muted); margin-left: 4px; }
@@ -56,7 +34,6 @@
   .player .turn { margin-left: auto; font-size: .8rem; color: var(--muted); padding: 6px 10px; border-radius: 4px; background: var(--panel-2); white-space: nowrap; }
   .player .turn.on { background: #fff; color: #262421; font-weight: 700; }
 
-  /* Eval bar */
   .evalbar { width: 26px; flex: none; position: relative; border-radius: 3px; overflow: hidden; background: #403d39; visibility: hidden; }
   .review-on .evalbar { visibility: visible; }
   .evalbar .fill { position: absolute; left: 0; right: 0; inset-block: 0; background: #fff; transform-origin: bottom; transform: scaleY(.5); transition: transform .35s ease; }
@@ -64,46 +41,37 @@
   .evalbar .num { position: absolute; left: 0; right: 0; text-align: center; font-size: 10px; font-weight: 700; z-index: 1; }
   .evalbar .num.bottom { bottom: 4px; color: #403d39; } .evalbar .num.top { top: 4px; color: #fff; }
 
-  /* Board: stone squares separated by dark seams */
-  .board {
-    position: relative; width: var(--board); height: var(--board); flex: none; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
-    gap: 3px; padding: 3px; background: var(--frame); border-radius: 4px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, .35); touch-action: none; user-select: none; min-width: 0;
-  }
+  .board { position: relative; width: var(--board); height: var(--board); flex: none; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+    gap: 3px; padding: 3px; background: var(--frame); border-radius: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.35); touch-action: none; user-select: none; min-width: 0; }
   .sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; background-size: 260px 260px; }
   .sq:focus-visible { outline: 3px solid #fff; outline-offset: -5px; box-shadow: inset 0 0 0 6px #262421; }
   .sq.light { background-color: #d5d2cb; background-image: var(--stone-light); }
   .sq.dark { background-color: #3b3b3b; background-image: var(--stone-dark); }
   .sq.last::before, .sq.sel::before, .sq.check::before { content: ""; position: absolute; inset: 0; }
-  .sq.last::before { background: var(--last); }
-  .sq.sel::before { background: var(--select); }
-  .sq.check::before { background: radial-gradient(circle, rgba(230, 30, 30, .9) 0%, rgba(230, 30, 30, .4) 55%, transparent 75%); }
+  .sq.last::before { background: var(--last); } .sq.sel::before { background: var(--select); }
+  .sq.check::before { background: radial-gradient(circle, rgba(230,30,30,.9) 0%, rgba(230,30,30,.4) 55%, transparent 75%); }
   .sq.target::after { content: ""; position: absolute; width: 30%; height: 30%; border-radius: 50%; background: var(--dot); pointer-events: none; }
   .sq.target.capture::after { width: 86%; height: 86%; background: transparent; border: 5px solid var(--dot); }
-  .sq > svg.piece { width: 90%; height: 90%; position: relative; z-index: 1; pointer-events: none; filter: drop-shadow(1px 3px 2px rgba(0, 0, 0, .35)); }
+  .sq > svg.piece { width: 90%; height: 90%; position: relative; z-index: 1; pointer-events: none; filter: drop-shadow(1px 3px 2px rgba(0,0,0,.35)); }
   .coord { position: absolute; font-weight: 800; pointer-events: none; z-index: 2; font-size: clamp(10px, calc(var(--board) / 42), 17px); line-height: 1; }
   .coord.rank { left: 5%; top: 5%; } .coord.file { right: 5%; bottom: 4%; }
   .sq.light .coord { color: var(--coord-light); } .sq.dark .coord { color: var(--coord-dark); }
   .badge { position: absolute; top: -8%; right: -8%; width: 40%; height: 40%; z-index: 4; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
   .arrows { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); pointer-events: none; z-index: 3; }
   .board, .board * { -webkit-user-drag: none; -webkit-touch-callout: none; }
-  .sq.marked::before { content: ""; position: absolute; inset: 0; background: rgba(235, 97, 80, .8); }
+  .sq.marked::before { content: ""; position: absolute; inset: 0; background: rgba(235,97,80,.8); }
   .sq.drag-src > svg.piece { opacity: .3; }
-  .sq.drag-over { box-shadow: inset 0 0 0 4px rgba(255, 255, 255, .65); }
-  .drag-ghost { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; will-change: transform; filter: drop-shadow(2px 6px 4px rgba(0, 0, 0, .45)); }
+  .sq.drag-over { box-shadow: inset 0 0 0 4px rgba(255,255,255,.65); }
+  .drag-ghost { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; will-change: transform; filter: drop-shadow(2px 6px 4px rgba(0,0,0,.45)); }
   .drag-ghost > svg { width: 100%; height: 100%; display: block; }
 
-  /* Side panel: exactly as tall as the board column, scrolling inside */
-  .panel {
-    width: 420px; flex: none; height: calc(var(--board) + 2 * var(--bar-h)); background: var(--panel); border-radius: 8px;
-    display: flex; flex-direction: column; overflow: hidden;
-  }
+  .panel { width: 420px; flex: none; height: calc(var(--board) + 2 * var(--bar-h)); background: var(--panel); border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
   .tabs { display: flex; background: var(--panel-2); flex: none; }
   .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px 8px; border: 0; border-radius: 0;
     background: transparent; color: var(--muted); font-size: .78rem; font-weight: 600; box-shadow: none; border-bottom: 2px solid transparent; }
   .tab svg { width: 22px; height: 22px; }
-  .tab:hover:not(:disabled) { color: var(--text); background: transparent; }
-  .tab.on { color: var(--text); background: var(--panel); border-bottom-color: transparent; }
+  .tab:hover:not(:disabled), .tab.on { color: var(--text); background: transparent; }
+  .tab.on { background: var(--panel); border-bottom-color: transparent; }
   .tab:disabled { opacity: .35; }
   .pane { display: none; flex: 1; min-height: 0; flex-direction: column; }
   .pane.on { display: flex; }
@@ -115,19 +83,18 @@
   .icon-btn:hover:not(:disabled) { color: var(--text); background: var(--panel-3); }
 
   .status { font-weight: 700; display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 1.02rem; }
-  .status[hidden] { display: none; }
+  .status[hidden], .save-bar[hidden] { display: none; }
   .swatch { width: 14px; height: 14px; border-radius: 3px; flex: none; }
   .swatch.w { background: #fff; } .swatch.b { background: #1a1a1a; border: 1px solid #777; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .row > button { flex: 1; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .row > button { flex: 1; }
   .field { display: grid; grid-template-columns: 96px 1fr; gap: 8px; align-items: center; margin-bottom: 10px; }
   label, .label { font-size: .9rem; color: var(--text-2); }
   .seg { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--panel-3); min-width: 0; }
   .seg button { flex: 1; min-width: 0; padding: 6px 4px; border-radius: 7px; background: transparent; box-shadow: none; color: var(--muted); font-weight: 600; }
-  .seg button:hover:not(:disabled) { background: rgba(255, 255, 255, .06); }
+  .seg button:hover:not(:disabled) { background: rgba(255,255,255,.06); }
   .seg button:active:not(:disabled) { transform: none; box-shadow: none; }
   .seg button.on, .seg button.on:hover:not(:disabled) { background: #fff; color: #1f1e1b; }
-  .seg.off { opacity: .45; pointer-events: none; }
+  .seg.off, .slider.off { opacity: .45; pointer-events: none; }
   .slider { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .slider .track { position: relative; flex: 1; min-width: 0; height: 36px; border-radius: 10px; background: var(--panel-3); }
   .slider .dots { position: absolute; inset: 0 14px; pointer-events: none; }
@@ -135,16 +102,12 @@
   .slider input { -webkit-appearance: none; appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0 2px; background: transparent; cursor: pointer; }
   .slider input:focus { outline: none; }
   .slider input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
-  .slider input::-webkit-slider-runnable-track { height: 100%; background: transparent; }
-  .slider input::-moz-range-track { height: 100%; background: transparent; }
-  .slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 30px; margin-top: 3px; border-radius: 8px; background: #fff; border: 0; box-shadow: 0 2px 4px rgba(0, 0, 0, .35); }
-  .slider input::-moz-range-thumb { width: 24px; height: 30px; border-radius: 8px; background: #fff; border: 0; box-shadow: 0 2px 4px rgba(0, 0, 0, .35); }
+  .slider input::-webkit-slider-runnable-track, .slider input::-moz-range-track { height: 100%; background: transparent; }
+  .slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 30px; margin-top: 3px; border-radius: 8px; background: #fff; border: 0; box-shadow: 0 2px 4px rgba(0,0,0,.35); }
+  .slider input::-moz-range-thumb { width: 24px; height: 30px; border-radius: 8px; background: #fff; border: 0; box-shadow: 0 2px 4px rgba(0,0,0,.35); }
   .slider-val { flex: none; width: 52px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--panel-3); font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
-  .slider.off { opacity: .45; pointer-events: none; }
-  button, select {
-    font: inherit; font-size: .92rem; font-weight: 600; padding: 9px 12px; border-radius: 6px; border: 0;
-    background: var(--panel-3); color: var(--text-2); cursor: pointer; box-shadow: 0 3px 0 0 #2a2926;
-  }
+
+  button, select { font: inherit; font-size: .92rem; font-weight: 600; padding: 9px 12px; border-radius: 6px; border: 0; background: var(--panel-3); color: var(--text-2); cursor: pointer; box-shadow: 0 3px 0 0 #2a2926; }
   button:hover:not(:disabled), select:hover { background: var(--hover); color: var(--text); }
   button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 0 #2a2926; }
   select { width: 100%; min-width: 0; box-shadow: none; font-weight: 500; }
@@ -158,31 +121,27 @@
   .link { background: transparent; box-shadow: none; color: var(--muted); padding: 4px 6px; font-size: .85rem; }
   .link:hover:not(:disabled) { background: transparent; color: var(--text); text-decoration: underline; }
   .section { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; margin: 18px 0 8px; }
-  textarea { width: 100%; min-height: 180px; resize: vertical; font: .8rem ui-monospace, Menlo, Consolas, monospace; padding: 10px;
-    border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); margin-bottom: 10px; }
+  textarea { width: 100%; min-height: 180px; resize: vertical; font: .8rem ui-monospace, Menlo, Consolas, monospace; padding: 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); margin-bottom: 10px; }
   .err { color: var(--danger); font-size: .85rem; margin: 0 0 8px; }
   .credit { margin: 0; color: var(--muted); font-size: .78rem; text-align: center; }
   .credit a { color: var(--text-2); }
   .hint { color: var(--muted); font-size: .85rem; line-height: 1.45; margin: 0 0 12px; }
 
-  /* Move list */
   .moves { font-size: .9rem; display: grid; grid-template-columns: 40px 1fr 1fr; row-gap: 0; }
   .moves .n { color: var(--muted); padding: 5px 0 5px 4px; }
   .moves > span:nth-child(6n+1), .moves > span:nth-child(6n+2), .moves > span:nth-child(6n+3) { background: rgba(255,255,255,.025); }
   .moves > span:not(.empty) { display: flex; align-items: center; }
-  .mv { display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px; border-radius: 3px; font-weight: 600; color: var(--text-2); }
-  .review-on .mv, .moves .mv { cursor: pointer; }
+  .mv { display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px; border-radius: 3px; font-weight: 600; color: var(--text-2); cursor: pointer; }
   .mv:hover { background: var(--panel-3); }
   .mv.cur { background: #4a4846; color: #fff; box-shadow: inset 0 -2px 0 #6b6966; }
   .mv svg { width: 16px; height: 16px; flex: none; }
   .moves .empty { grid-column: 1 / -1; color: var(--muted); font-size: .88rem; padding: 6px 4px; }
-  .var { grid-column: 1 / -1; margin: 2px 0 4px 18px; padding: 4px 6px; border-left: 3px solid var(--accent); background: var(--panel-2);
-    border-radius: 0 6px 6px 0; font-size: .85rem; line-height: 1.8; }
+  .var { grid-column: 1 / -1; margin: 2px 0 4px 18px; padding: 4px 6px; border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: 0 6px 6px 0; font-size: .85rem; line-height: 1.8; }
   .var .vn { color: var(--muted); margin-left: 2px; }
   .vdel { padding: 0 6px; margin-left: 4px; font-size: .8rem; line-height: 1.4; background: transparent; box-shadow: none; }
   .tag { display: inline-block; font-size: .7rem; padding: 1px 6px; border-radius: 4px; background: var(--accent); color: var(--frame); vertical-align: 1px; }
 
-  .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: none; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
   .modal.open { display: flex; }
   .modal .box { background: var(--panel); border-radius: 10px; padding: 22px; text-align: center; max-width: 380px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
   .modal .box .row > button { flex: 1 1 100%; }
@@ -190,12 +149,9 @@
   .promo button { width: 100%; aspect-ratio: 1; padding: 4px; background: #d5d2cb; }
   .promo svg { width: 100%; height: 100%; }
 
-  /* Review */
   .progress { height: 4px; background: var(--panel-3); border-radius: 2px; overflow: hidden; margin: 6px 0 4px; }
   .progress > div { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .2s; }
-  @media (prefers-reduced-motion: reduce) {
-    .evalbar .fill, .progress > div { transition: none; }
-  }
+  @media (prefers-reduced-motion: reduce) { .evalbar .fill, .progress > div { transition: none; } }
   .rv-status { font-size: .8rem; color: var(--muted); }
   .coach { flex: none; display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px 10px; border-bottom: 1px solid var(--line); }
   .coach .face { width: 52px; height: 52px; flex: none; border-radius: 50%; background: var(--panel-3); display: flex; align-items: center; justify-content: center; }
@@ -214,18 +170,14 @@
   .sumtab .lbl { font-weight: 600; color: var(--text-2); }
   .sumtab .rating-help { background: transparent; padding: 0; box-shadow: none; text-align: left; text-decoration: underline dotted; }
   .sumtab .v { text-align: center; font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
-  .sumtab .ic { display: flex; justify-content: center; }
-  .sumtab .ic svg { width: 24px; height: 24px; }
+  .sumtab .ic { display: flex; justify-content: center; } .sumtab .ic svg { width: 24px; height: 24px; }
   .sumtab .box { justify-self: center; width: min(100%, 74px); text-align: center; font-weight: 800; font-size: 1.15rem; padding: 7px 8px; border-radius: 5px; background: #fff; color: #312e2b; }
   .sumtab .box.b { background: var(--panel-2); color: #fff; }
   .sumtab .sep { grid-column: 1 / -1; height: 1px; background: var(--line); margin: 6px 0; }
-  .sumtab .avatar { justify-self: center; width: 54px; height: 54px; }
-  .sumtab .avatar svg { width: 46px; height: 46px; }
-  .nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .nav button { font-size: 1.15rem; padding: 10px 0; }
+  .sumtab .avatar { justify-self: center; width: 54px; height: 54px; } .sumtab .avatar svg { width: 46px; height: 46px; }
+  .nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .nav button { font-size: 1.15rem; padding: 10px 0; }
   .rv-moves { margin-top: 4px; }
 
-  /* Import: saved games */
   .game { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; background: var(--panel-2); margin-bottom: 6px; }
   .game .g-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .game .g-main b { font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -234,13 +186,10 @@
   .game .g-btns button { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .game .g-btns button.danger.armed { background: var(--danger); color: #141311; }
   .games-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .games-head .section { flex: 1; margin: 0; }
-  .games-head select { width: auto; padding: 6px 10px; font-size: .82rem; }
+  .games-head .section { flex: 1; margin: 0; } .games-head select { width: auto; padding: 6px 10px; font-size: .82rem; }
   .save-bar { flex: none; display: flex; gap: 6px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
-  .save-bar[hidden] { display: none; }
   .save-bar input { flex: 1; min-width: 0; font: inherit; font-size: .9rem; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); }
 
-  /* Narrow screens: board on top, panel below */
   @media (max-width: 960px) {
     :root { --board: min(calc(100vw - 32px - 34px), 640px); }
     body { padding: 12px 16px; }
@@ -252,12 +201,8 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <linearGradient id="gw" x1="0" y1="0" x2="1" y2="0.25">
-      <stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#eeeeee"/><stop offset="1" stop-color="#a4a4a4"/>
-    </linearGradient>
-    <linearGradient id="gb" x1="0" y1="0" x2="1" y2="0.25">
-      <stop offset="0" stop-color="#777777"/><stop offset="0.32" stop-color="#2f2f2f"/><stop offset="1" stop-color="#0b0b0b"/>
-    </linearGradient>
+    <linearGradient id="gw" x1="0" y1="0" x2="1" y2="0.25"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#eeeeee"/><stop offset="1" stop-color="#a4a4a4"/></linearGradient>
+    <linearGradient id="gb" x1="0" y1="0" x2="1" y2="0.25"><stop offset="0" stop-color="#777777"/><stop offset="0.32" stop-color="#2f2f2f"/><stop offset="1" stop-color="#0b0b0b"/></linearGradient>
   </defs>
 </svg>
 
@@ -346,9 +291,7 @@
             <div class="rv-status" id="engineLabel"></div>
           </div>
         </div>
-        <div id="rvSteps" hidden>
-          <div class="moves rv-moves" id="rvMoves"></div>
-        </div>
+        <div id="rvSteps" hidden><div class="moves rv-moves" id="rvMoves"></div></div>
       </div>
       <div class="pane-foot">
         <div id="footSummary">
@@ -372,30 +315,18 @@
         <p class="hint">Paste a PGN from chess.com or lichess to review it. Games from chess.com keep chess.com's own opening book.</p>
         <textarea id="pgnInput" spellcheck="false" placeholder="[Event &quot;Live Chess&quot;]&#10;...&#10;1. e4 e5 2. Nf3 ..."></textarea>
         <p class="err" id="pgnError" hidden></p>
-
         <div class="games-head">
           <div class="section">My games</div>
-          <select id="gamesSort" aria-label="Sort games">
-            <option value="new">Newest first</option>
-            <option value="old">Oldest first</option>
-          </select>
+          <select id="gamesSort" aria-label="Sort games"><option value="new">Newest first</option><option value="old">Oldest first</option></select>
         </div>
         <div id="gamesList"></div>
       </div>
-      <div class="pane-foot">
-        <button class="primary big" id="pgnReview">Review this game</button>
-      </div>
+      <div class="pane-foot"><button class="primary big" id="pgnReview">Review this game</button></div>
     </section>
   </aside>
 </div>
 
-<div class="modal" id="promoModal">
-  <div class="box">
-    <strong>Promote your pawn to:</strong>
-    <div class="promo" id="promoChoices"></div>
-  </div>
-</div>
-
+<div class="modal" id="promoModal"><div class="box"><strong>Promote your pawn to:</strong><div class="promo" id="promoChoices"></div></div></div>
 <div class="modal" id="endModal">
   <div class="box">
     <h2 id="endTitle" style="margin:6px 0"></h2>
@@ -417,69 +348,37 @@
 <script>
 (function () {
   'use strict';
-  const E = window.ChessEngine;
-  const AI = window.ChessAI;
-  const NAMES = { w: 'White', b: 'Black' };
-  const other = (c) => (c === 'w' ? 'b' : 'w');
+  const E = window.ChessEngine, AI = window.ChessAI, RS = window.ReviewStats, OB = window.OpeningBook;
+  const NAMES = { w: 'White', b: 'Black' }, other = (c) => (c === 'w' ? 'b' : 'w');
   const LEVEL_NAMES = { 1000: 'Beginner', 1200: 'Novice', 1400: 'Casual', 1600: 'Intermediate', 1800: 'Club player', 2000: 'Advanced', 2200: 'Expert', 2400: 'Master' };
+  const PIECE_NAMES = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
+  const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  const MATE = AI.MATE, winPct = RS.winPct, EP = RS.expectedPoints;
+  const $ = (id) => document.getElementById(id);
 
-  // ---- Stone textures (procedural SVG noise) ----
+  // Stone textures (procedural SVG noise)
   function stone(base, ink, big, fine, seed, freq) {
     const m = (a, b) => `0 0 0 0 ${ink[0]} 0 0 0 0 ${ink[1]} 0 0 0 0 ${ink[2]} ${a} 0 0 0 ${b}`;
-    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'>
-      <filter id='a'><feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='5' seed='${seed}'/><feColorMatrix values='${m(big, -big * 0.5)}'/></filter>
-      <filter id='b'><feTurbulence type='fractalNoise' baseFrequency='0.75 0.35' numOctaves='3' seed='${seed + 7}'/><feColorMatrix values='${m(fine, -fine * 0.52)}'/></filter>
-      <rect width='100%' height='100%' fill='${base}'/>
-      <rect width='100%' height='100%' filter='url(#a)'/><rect width='100%' height='100%' filter='url(#b)'/></svg>`;
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='a'><feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='5' seed='${seed}'/><feColorMatrix values='${m(big, -big * 0.5)}'/></filter><filter id='b'><feTurbulence type='fractalNoise' baseFrequency='0.75 0.35' numOctaves='3' seed='${seed + 7}'/><feColorMatrix values='${m(fine, -fine * 0.52)}'/></filter><rect width='100%' height='100%' fill='${base}'/><rect width='100%' height='100%' filter='url(#a)'/><rect width='100%' height='100%' filter='url(#b)'/></svg>`;
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   }
   document.documentElement.style.setProperty('--stone-light', stone('#d4d1ca', [0.45, 0.44, 0.42], 1.4, 2.8, 4, '0.015 0.045'));
   document.documentElement.style.setProperty('--stone-dark', stone('#383838', [0.6, 0.6, 0.58], 0.9, 2.0, 11, '0.03 0.06'));
 
-  // ---- Piece artwork (100x100 viewBox) ----
+  // Piece artwork (100x100 viewBox)
   function classicBody(t, D) {
     switch (t) {
-      case 'p': return `<circle cx="50" cy="25" r="11"/><ellipse cx="50" cy="40" rx="15" ry="4.5"/>
-        <path d="M42 44 Q42 62 30 76 L70 76 Q58 62 58 44 Z"/><rect x="22" y="76" width="56" height="12" rx="4"/>`;
-      case 'b': return `<circle cx="50" cy="11" r="6"/>
-        <path d="M50 17 C35 27 29 41 34 53 Q50 58 66 53 C71 41 65 27 50 17 Z"/>
-        <path d="M50 27 V43 M43 34 H57" stroke="${D}" stroke-width="3" fill="none"/>
-        <rect x="36" y="53" width="28" height="7" rx="3"/>
-        <path d="M42 60 Q45 68 41 75 L59 75 Q55 68 58 60 Z"/>
-        <path d="M50 75 C44 72 36 82 22 82 Q15 85 22 89 L46 89 Q50 85 54 89 L78 89 Q85 85 78 82 C64 82 56 72 50 75 Z"/>`;
-      case 'q': return `<path d="M20 34 Q27 50 31 63 L38 23 Q44 34 50 40 Q56 34 62 23 L69 63 Q73 50 80 34 L73 68 L27 68 Z"/>
-        <circle cx="20" cy="31" r="5"/><circle cx="38" cy="19" r="5"/><circle cx="62" cy="19" r="5"/><circle cx="80" cy="31" r="5"/>
-        <rect x="26" y="65" width="48" height="11" rx="3"/>
-        <path d="M50 67 L55 70.5 L50 74 L45 70.5 Z" stroke="${D}" stroke-width="2" fill="none"/>
-        <path d="M36 70.5 h.1 M64 70.5 h.1" stroke="${D}" stroke-width="3.5" stroke-linecap="round"/>
-        <path d="M24 89 L28 76 L72 76 L76 89 Z"/>`;
-      case 'k': return `<path d="M47 4 H53 V10 H59 V16 H53 V24 H47 V16 H41 V10 H47 Z"/>
-        <path d="M50 34 C45 21 23 21 23 40 C23 50 29 56 31 62 L69 62 C71 56 77 50 77 40 C77 21 55 21 50 34 Z"/>
-        <path d="M50 34 V61" stroke="${D}" stroke-width="2" fill="none"/>
-        <rect x="27" y="61" width="46" height="11" rx="3"/>
-        <path d="M50 63 L55 66.5 L50 70 L45 66.5 Z" stroke="${D}" stroke-width="2" fill="none"/>
-        <path d="M36 66.5 h.1 M64 66.5 h.1" stroke="${D}" stroke-width="3.5" stroke-linecap="round"/>
-        <path d="M24 89 L28 72 L72 72 L76 89 Z"/>`;
-      case 'r': return `<path d="M26 12 H36 V20 H45 V12 H55 V20 H64 V12 H74 V30 L67 36 V73 L73 78 H27 L33 73 V36 L26 30 Z"/>
-        <path d="M26 30 H74 M33 36 H67 M33 47 H67 M33 58 H67 M33 69 H67 M44 36 V47 M56 36 V47 M38 47 V58 M50 47 V58 M62 47 V58 M44 58 V69 M56 58 V69"
-          stroke="${D}" stroke-width="1.8" fill="none"/>
-        <rect x="21" y="78" width="58" height="11" rx="3"/>`;
-      case 'n': return `<path d="M73 89 H26 Q26 72 38 62 Q45 56 46 50 Q40 53 34 57 Q29 62 22 60 Q14 57 17 50 Q20 44 27 38 Q35 30 41 23 L39 11 L48 19 Q57 13 65 17 Q81 26 81 50 Q81 70 73 89 Z"/>
-        <path d="M64 20 Q77 30 76 52 Q74 70 67 88" stroke="${D}" stroke-width="2" fill="none"/>
-        <path d="M37 34 Q43 29 49 33 Q43 37 37 34 Z" fill="${D}" stroke="none"/>
-        <circle cx="22" cy="51" r="2.2" fill="${D}" stroke="none"/>
-        <path d="M17 55 Q24 57 31 53" stroke="${D}" stroke-width="2" fill="none"/>`;
+      case 'p': return `<circle cx="50" cy="25" r="11"/><ellipse cx="50" cy="40" rx="15" ry="4.5"/><path d="M42 44 Q42 62 30 76 L70 76 Q58 62 58 44 Z"/><rect x="22" y="76" width="56" height="12" rx="4"/>`;
+      case 'b': return `<circle cx="50" cy="11" r="6"/><path d="M50 17 C35 27 29 41 34 53 Q50 58 66 53 C71 41 65 27 50 17 Z"/><path d="M50 27 V43 M43 34 H57" stroke="${D}" stroke-width="3" fill="none"/><rect x="36" y="53" width="28" height="7" rx="3"/><path d="M42 60 Q45 68 41 75 L59 75 Q55 68 58 60 Z"/><path d="M50 75 C44 72 36 82 22 82 Q15 85 22 89 L46 89 Q50 85 54 89 L78 89 Q85 85 78 82 C64 82 56 72 50 75 Z"/>`;
+      case 'q': return `<path d="M20 34 Q27 50 31 63 L38 23 Q44 34 50 40 Q56 34 62 23 L69 63 Q73 50 80 34 L73 68 L27 68 Z"/><circle cx="20" cy="31" r="5"/><circle cx="38" cy="19" r="5"/><circle cx="62" cy="19" r="5"/><circle cx="80" cy="31" r="5"/><rect x="26" y="65" width="48" height="11" rx="3"/><path d="M50 67 L55 70.5 L50 74 L45 70.5 Z" stroke="${D}" stroke-width="2" fill="none"/><path d="M36 70.5 h.1 M64 70.5 h.1" stroke="${D}" stroke-width="3.5" stroke-linecap="round"/><path d="M24 89 L28 76 L72 76 L76 89 Z"/>`;
+      case 'k': return `<path d="M47 4 H53 V10 H59 V16 H53 V24 H47 V16 H41 V10 H47 Z"/><path d="M50 34 C45 21 23 21 23 40 C23 50 29 56 31 62 L69 62 C71 56 77 50 77 40 C77 21 55 21 50 34 Z"/><path d="M50 34 V61" stroke="${D}" stroke-width="2" fill="none"/><rect x="27" y="61" width="46" height="11" rx="3"/><path d="M50 63 L55 66.5 L50 70 L45 66.5 Z" stroke="${D}" stroke-width="2" fill="none"/><path d="M36 66.5 h.1 M64 66.5 h.1" stroke="${D}" stroke-width="3.5" stroke-linecap="round"/><path d="M24 89 L28 72 L72 72 L76 89 Z"/>`;
+      case 'r': return `<path d="M26 12 H36 V20 H45 V12 H55 V20 H64 V12 H74 V30 L67 36 V73 L73 78 H27 L33 73 V36 L26 30 Z"/><path d="M26 30 H74 M33 36 H67 M33 47 H67 M33 58 H67 M33 69 H67 M44 36 V47 M56 36 V47 M38 47 V58 M50 47 V58 M62 47 V58 M44 58 V69 M56 58 V69" stroke="${D}" stroke-width="1.8" fill="none"/><rect x="21" y="78" width="58" height="11" rx="3"/>`;
+      case 'n': return `<path d="M73 89 H26 Q26 72 38 62 Q45 56 46 50 Q40 53 34 57 Q29 62 22 60 Q14 57 17 50 Q20 44 27 38 Q35 30 41 23 L39 11 L48 19 Q57 13 65 17 Q81 26 81 50 Q81 70 73 89 Z"/><path d="M64 20 Q77 30 76 52 Q74 70 67 88" stroke="${D}" stroke-width="2" fill="none"/><path d="M37 34 Q43 29 49 33 Q43 37 37 34 Z" fill="${D}" stroke="none"/><circle cx="22" cy="51" r="2.2" fill="${D}" stroke="none"/><path d="M17 55 Q24 57 31 53" stroke="${D}" stroke-width="2" fill="none"/>`;
     }
   }
-  const pieceName = (t) => ({ p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' })[t];
-  function pieceSVG(t, c, cls = 'piece') {
-    const D = c === 'w' ? '#141414' : '#b9b9b9';
-    const body = classicBody(t, D);
-    return `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#g${c})" stroke="#141414"
-      stroke-width="3" stroke-linejoin="round">${body}</g></svg>`;
-  }
+  const pieceSVG = (t, c, cls = 'piece') => `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#g${c})" stroke="#141414" stroke-width="3" stroke-linejoin="round">${classicBody(t, c === 'w' ? '#141414' : '#b9b9b9')}</g></svg>`;
 
-  // ---- Move classifications (review) ----
+  // Move classifications
   const CLS = {
     brilliant: { label: 'Brilliant', color: '#26c2a3', text: '!!' },
     great: { label: 'Great', color: '#749bbf', text: '!' },
@@ -493,31 +392,20 @@
     blunder: { label: 'Blunder', color: '#e6402d', text: '??' },
   };
   const CLS_ORDER = ['brilliant', 'great', 'book', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
-  function clsIcon(k, cls = '') {
-    const c = CLS[k];
-    const inner = c.text
-      ? `<text x="10" y="14.2" text-anchor="middle" font-size="${c.text.length > 1 ? 9.5 : 12}" font-weight="900" font-family="system-ui,sans-serif" fill="#fff">${c.text}</text>`
-      : c.icon;
+  const clsIcon = (k, cls = '') => {
+    const c = CLS[k], inner = c.text ? `<text x="10" y="14.2" text-anchor="middle" font-size="${c.text.length > 1 ? 9.5 : 12}" font-weight="900" font-family="system-ui,sans-serif" fill="#fff">${c.text}</text>` : c.icon;
     return `<svg class="${cls}" viewBox="0 0 20 20" aria-label="${c.label}"><circle cx="10" cy="10" r="9.5" fill="${c.color}"/>${inner}</svg>`;
-  }
+  };
 
-  // Opening book: chess.com's own line from an imported PGN's [ECOUrl], else lichess's openings list
-  // (openings.js). A move is book while every position up to it is in the book.
-  const OB = window.OpeningBook;
-  function bookPlies(states, ecoPlies = 0) { // states[k] = position after ply k (from the game start)
+  function bookPlies(states, ecoPlies = 0) {
     let k = 0;
     while (k < states.length && (k < ecoPlies || OB.inBook(E.toFEN(states[k])))) k++;
     return k;
   }
 
-  // ---- Engines ----
-  // Everything runs locally. The built-in engine (ai.js) and Stockfish both run in Web Workers
-  // created from in-page sources, so they also work when index.html is opened from disk.
-  const MATE = AI.MATE;
+  // Engines (Stockfish Lite, Deep Stockfish 19, and built-in fallback)
   const loadScript = (src) => new Promise((res, rej) => {
-    const s = document.createElement('script');
-    s.src = src; s.onload = res; s.onerror = rej;
-    document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s);
   });
 
   class BuiltinEngine {
@@ -525,10 +413,8 @@
     start() {
       this.w = null;
       if (this.broken) return;
-      try {
-        const src = `(${window.chessAIModule.toString()})(self);`;
-        this.w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-      } catch (e) { this.broken = true; return; }
+      try { this.w = new Worker(URL.createObjectURL(new Blob([`(${window.chessAIModule.toString()})(self);`], { type: 'text/javascript' }))); }
+      catch (e) { this.broken = true; return; }
       this.w.onmessage = (e) => { const p = this.pending.get(e.data.id); this.pending.delete(e.data.id); if (p) p.resolve(e.data.result); };
       this.w.onerror = (ev) => {
         if (ev.preventDefault) ev.preventDefault();
@@ -550,12 +436,7 @@
     }
   }
 
-  // Full Stockfish 19 for deep review: ~99 MB, too big to ship in the repo, so it is downloaded on
-  // demand. A copy in stockfish/ (from `node stockfish/get-full-engine.js`) is used first when the
-  // page is served over HTTP; otherwise it comes from the npm CDN once and is kept in IndexedDB,
-  // so later deep reviews work offline.
-  const FULL_SF = 'stockfish-19-single';
-  const FULL_SF_CDN = 'https://unpkg.com/stockfish@19.0.0/bin/';
+  const FULL_SF = 'stockfish-19-single', FULL_SF_CDN = 'https://unpkg.com/stockfish@19.0.0/bin/';
   function idb(mode, fn) {
     return new Promise((resolve, reject) => {
       const open = indexedDB.open('stone-chess', 1);
@@ -575,58 +456,37 @@
   }
 
   class StockfishEngine {
-    constructor(name, sources, timeoutMs) {
-      this.queue = []; this.job = null; this.ready = null; this.name = name;
-      this.sources = sources; this.timeoutMs = timeoutMs; this.progress = null; this.onProgress = null;
-    }
+    constructor(sources, timeoutMs) { this.queue = []; this.job = this.ready = this.w = null; this.sources = sources; this.timeoutMs = timeoutMs; this.progress = null; this.onProgress = null; }
     load() {
-      if (!this.ready) {
-        this.ready = this.sources().reduce((p, src) => p.catch(() => this.boot(src)), Promise.reject())
-          .then(() => true, () => { this.ready = null; return false; });
-      }
-      return this.ready;
+      return (this.ready ||= this.sources().reduce((p, src) => p.catch(() => this.boot(src)), Promise.reject())
+        .then(() => true, () => { this.ready = null; return false; }));
     }
     async boot(src) {
       if (this.w) { this.w.terminate(); this.w = null; }
       let w;
       if (src.direct) w = new Worker(src.direct);
       else if (src.cache) {
-        // Downloaded once, then kept in IndexedDB. The WASM bytes are posted to the worker, and a
-        // fetch shim hands them to the script (from file:// a worker can't fetch blob URLs).
         let files = null;
-        try { files = await idb('readonly', (st) => st.get(src.cache)); } catch (e) { /* no storage: download */ }
+        try { files = await idb('readonly', (st) => st.get(src.cache)); } catch (e) {}
         if (!files) {
           files = { js: await (await fetchOk(src.js)).text(), wasm: await this.download(src.wasm) };
-          try {
-            await idb('readwrite', (st) => st.put(files, src.cache));
-            if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-          } catch (e) { /* not cached: downloads again next time */ }
+          try { await idb('readwrite', (st) => st.put(files, src.cache)); if (navigator.storage?.persist) navigator.storage.persist(); } catch (e) {}
         }
-        const shim = 'var __sfWasm=new Promise(function(r){self.addEventListener("message",function h(e){' +
-          'if(e.data&&e.data.sfWasm){self.removeEventListener("message",h);r(e.data.sfWasm)}})});' +
-          'var __sfFetch=self.fetch;self.fetch=function(u,o){return /\\.wasm/.test(String(u))?__sfWasm.then(function(b){' +
-          'return new Response(b,{headers:{"Content-Type":"application/wasm"}})}):__sfFetch(u,o)};\n';
+        const shim = 'var __sfWasm=new Promise(function(r){self.addEventListener("message",function h(e){if(e.data&&e.data.sfWasm){self.removeEventListener("message",h);r(e.data.sfWasm)}})});var __sfFetch=self.fetch;self.fetch=function(u,o){return /\\.wasm/.test(String(u))?__sfWasm.then(function(b){return new Response(b,{headers:{"Content-Type":"application/wasm"}})}):__sfFetch(u,o)};\n';
         w = new Worker(URL.createObjectURL(new Blob([shim + files.js], { type: 'text/javascript' })) + '#stockfish.wasm');
-        // The script takes progressPort for itself and ignores the rest of this message.
         const buf = await files.wasm.arrayBuffer(), ch = new MessageChannel();
         w.postMessage({ progressPort: ch.port2, sfWasm: buf }, [ch.port2, buf]);
       } else if (src.js) {
-        // Fetch the script and run it from a blob so it can come from another origin or from file://.
-        // Its WASM URL goes after the '#'; the script fetches it itself and reports download progress.
         const js = new URL(src.js, location.href).href, wasm = new URL(src.wasm, location.href).href;
         if (src.probe && !(await fetch(wasm, { method: 'HEAD' })).ok) throw new Error('not found: ' + wasm);
-        const res = await fetchOk(js);
-        w = new Worker(URL.createObjectURL(new Blob([await res.text()], { type: 'text/javascript' })) + '#' + encodeURIComponent(wasm));
+        w = new Worker(URL.createObjectURL(new Blob([await (await fetchOk(js)).text()], { type: 'text/javascript' })) + '#' + encodeURIComponent(wasm));
         const ch = new MessageChannel();
         ch.port1.onmessage = (e) => { this.progress = e.data; if (this.onProgress) this.onProgress(e.data); };
         w.postMessage({ progressPort: ch.port2 }, [ch.port2]);
       } else {
         if (!window.STOCKFISH_BUNDLE) await loadScript('stockfish/stockfish-bundle.js');
         const b = window.STOCKFISH_BUNDLE;
-        // Hand the worker its WASM from memory: from file:// it may not fetch anything.
-        const shim = 'var __sfWasm=Uint8Array.from(atob("' + b.wasm + '"),function(c){return c.charCodeAt(0)});' +
-          'var __sfFetch=self.fetch;self.fetch=function(u,o){return /\\.wasm/.test(String(u))?' +
-          'Promise.resolve(new Response(__sfWasm,{headers:{"Content-Type":"application/wasm"}})):__sfFetch(u,o)};\n';
+        const shim = 'var __sfWasm=Uint8Array.from(atob("' + b.wasm + '"),function(c){return c.charCodeAt(0)});var __sfFetch=self.fetch;self.fetch=function(u,o){return /\\.wasm/.test(String(u))?Promise.resolve(new Response(__sfWasm,{headers:{"Content-Type":"application/wasm"}})):__sfFetch(u,o)};\n';
         w = new Worker(URL.createObjectURL(new Blob([shim + b.js], { type: 'text/javascript' })) + '#stockfish.wasm');
       }
       this.w = w;
@@ -645,10 +505,8 @@
         });
       } catch (e) { w.terminate(); this.w = null; throw e; }
     }
-    // Fetch a file into a Blob, reporting progress the way the Stockfish script does.
     async download(url) {
-      const res = await fetchOk(url);
-      const total = +res.headers.get('Content-Length') || 0, reader = res.body.getReader(), chunks = [], t0 = Date.now();
+      const res = await fetchOk(url), total = +res.headers.get('Content-Length') || 0, reader = res.body.getReader(), chunks = [], t0 = Date.now();
       let loaded = 0;
       for (;;) {
         const { done, value } = await reader.read();
@@ -672,7 +530,6 @@
       if (this.job || !this.queue.length) return;
       const j = this.job = this.queue.shift();
       j.lines = {};
-      // A review run starts from a cleared hash, so its results don't depend on what the worker searched before.
       if (j.fresh) this.send('ucinewgame');
       this.send(`setoption name UCI_LimitStrength value ${j.elo ? 'true' : 'false'}`);
       if (j.elo) this.send(`setoption name UCI_Elo value ${j.elo}`);
@@ -684,21 +541,15 @@
       const j = this.job;
       if (!j) return;
       if (line.startsWith('info') && line.includes(' pv ') && !/ (lower|upper)bound /.test(line)) {
-        const f = line.split(' ');
-        const at = (k) => f[f.indexOf(k) + 1];
-        const mpv = f.includes('multipv') ? +at('multipv') : 1;
+        const f = line.split(' '), at = (k) => f[f.indexOf(k) + 1], mpv = f.includes('multipv') ? +at('multipv') : 1;
         let score = 0;
         if (f.includes('mate')) { const n = +at('mate'); score = n > 0 ? MATE - (2 * n - 1) : -(MATE - 2 * -n); }
         else if (f.includes('cp')) score = +at('cp');
         j.lines[mpv] = { depth: +at('depth'), score, pv: f.slice(f.indexOf('pv') + 1) };
       } else if (line.startsWith('bestmove')) {
-        const best = line.split(' ')[1];
-        const l1 = j.lines[1], l2 = j.lines[2];
+        const best = line.split(' ')[1], l1 = j.lines[1], l2 = j.lines[2];
         this.job = null;
-        j.resolve(j.cancelled ? null : {
-          move: best, best, score: l1 ? l1.score : 0, bestScore: l1 ? l1.score : 0,
-          second: l2 ? l2.score : null, pv: l1 ? l1.pv : [best], depth: l1 ? l1.depth : 0,
-        });
+        j.resolve(j.cancelled ? null : { move: best, best, score: l1 ? l1.score : 0, bestScore: l1 ? l1.score : 0, second: l2 ? l2.score : null, pv: l1 ? l1.pv : [best], depth: l1 ? l1.depth : 0 });
         this.next();
       }
     }
@@ -709,38 +560,32 @@
     }
   }
 
-  // Review spreads its positions over several single-threaded Stockfish workers, one per CPU core.
-  // Separate workers need no SharedArrayBuffer, so this works without cross-origin isolation and
-  // from file://. Extra workers start in the background; jobs go to whichever worker is free.
+  // One worker per CPU core (up to 8), spawned lazily up to the queued chain count.
   class EnginePool {
-    constructor(first, make, size) { this.engines = [first]; this.live = [first]; this.make = make; this.size = size; this.queue = []; this.idle = [first]; }
-    load() {
-      return this.engines[0].load().then((ok) => {
-        if (ok && this.engines.length < this.size) {
-          for (let i = 1; i < this.size; i++) {
-            const e = this.make();
-            this.engines.push(e);
-            e.load().then((up) => { if (up) { this.live.push(e); this.idle.push(e); this.next(); } });
-          }
-        }
-        return ok;
-      });
+    constructor(first, make, size) { this.engines = [first]; this.live = [first]; this.make = make; this.size = size; this.queue = []; this.idle = [first]; this.want = 1; }
+    spawn() {
+      while (this.engines.length < this.want) {
+        const e = this.make();
+        this.engines.push(e);
+        e.load().then((up) => { if (up) { this.live.push(e); this.idle.push(e); this.next(); } });
+      }
     }
-    // An urgent job (a variation played during review) goes to the first worker right after its current
-    // search instead of waiting for a whole run to finish.
+    load() {
+      return this.engines[0].load().then((ok) => { if (ok) this.spawn(); return ok; });
+    }
     request(job, urgent) { return urgent ? this.engines[0].request(job, true) : this.chain([job])[0]; }
-    // Jobs in a chain run in order on one worker, so each search starts from the previous one's hash.
     chain(jobs) {
+      if (!jobs.length) return [];
       const ps = jobs.map((j) => new Promise((resolve) => { j.resolve = resolve; }));
       this.queue.push(jobs);
+      if (this.engines[0].ready) { this.want = Math.max(this.want, Math.min(this.size, this.queue.length)); this.spawn(); }
       this.next();
       return ps;
     }
     next() {
       while (this.idle.length && this.queue.length) {
         const e = this.idle.shift(), c = this.queue.shift();
-        Promise.all(c.map((j) => e.request({ ...j, resolve: null }).then(j.resolve)))
-          .then(() => { this.idle.push(e); this.next(); });
+        Promise.all(c.map((j) => e.request({ ...j, resolve: null }).then(j.resolve))).then(() => { this.idle.push(e); this.next(); });
       }
     }
     cancel() {
@@ -750,32 +595,20 @@
     }
   }
 
-  const builtin = new BuiltinEngine();
-  const http = location.protocol.startsWith('http');
+  const builtin = new BuiltinEngine(), http = location.protocol.startsWith('http');
   const liteSources = () => (http ? [{ direct: 'stockfish/stockfish-19-lite-single.js' }, {}] : [{}]);
-  const stockfish = new StockfishEngine('Stockfish 19 Lite', liteSources, 20000);
+  const stockfish = new StockfishEngine(liteSources, 20000);
   const REVIEW_WORKERS = Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4));
-  const reviewPool = new EnginePool(stockfish, () => new StockfishEngine('Stockfish 19 Lite', liteSources, 20000), REVIEW_WORKERS);
-  const deepStockfish = new StockfishEngine('Stockfish 19',
-    () => (http ? [{ js: `stockfish/${FULL_SF}.js`, wasm: `stockfish/${FULL_SF}.wasm`, probe: true, hash: 128 }] : [])
-      .concat([{ cache: FULL_SF + '@19.0.0', js: FULL_SF_CDN + FULL_SF + '.js', wasm: FULL_SF_CDN + FULL_SF + '.wasm', hash: 128 }]), 15 * 60000);
-  deepStockfish.onProgress = () => { if (review && review.loading) renderReview(); };
-  let deepCached = false;
+  const reviewPool = new EnginePool(stockfish, () => new StockfishEngine(liteSources, 20000), REVIEW_WORKERS);
+  const deepStockfish = new StockfishEngine(() => (http ? [{ js: `stockfish/${FULL_SF}.js`, wasm: `stockfish/${FULL_SF}.wasm`, probe: true, hash: 128 }] : [])
+    .concat([{ cache: FULL_SF + '@19.0.0', js: FULL_SF_CDN + FULL_SF + '.js', wasm: FULL_SF_CDN + FULL_SF + '.wasm', hash: 128 }]), 15 * 60000);
+  deepStockfish.onProgress = () => { if (review?.loading) renderReview(); };
+  let deepCached = false, gen = 0, sfOk = null;
   idb('readonly', (st) => st.count(FULL_SF + '@19.0.0')).then((n) => { deepCached = n > 0; }, () => {});
-  let gen = 0, sfOk = null;
   stockfish.load().then((ok) => { sfOk = ok; render(); });
-  function cancelEngine() { gen++; builtin.cancel(); if (sfOk) reviewPool.cancel(); if (deepStockfish.w) deepStockfish.cancel(); }
+  const cancelEngine = () => { gen++; builtin.cancel(); if (sfOk) reviewPool.cancel(); if (deepStockfish.w) deepStockfish.cancel(); };
 
-  // Review searches a fixed number of nodes per position rather than a fixed time, so the same game
-  // always gets the same review, whatever the device's speed or load (about 0.6 s per position on a laptop).
-  const REVIEW_NODES = 300000; // Stockfish 19 Lite (built-in fallback: 900 ms)
-  const DEEP_REVIEW_NODES = 1000000; // full Stockfish 19 in deep review
-  // Every level is Stockfish Lite behind its own UCI_Elo and move time: its limiter plays human-like
-  // weak chess, which the built-in depth+noise engine never did (quiescence search means it never
-  // hangs pieces the way beginners do). Stockfish's UCI_Elo floor is 1320, so the 1000 level also
-  // plays a random legal move 12% of the time. `fallback` is the matching built-in config from
-  // AI.LEVELS (indices line up: [0]..[6] are the 1000–2200 presets), used when Stockfish cannot
-  // load (e.g. over file://).
+  const REVIEW_NODES = 300000, DEEP_REVIEW_NODES = 1000000, REVIEW_WARMUP = 2;
   const LEVELS = [
     { elo: 1000, engine: 'stockfish', uciElo: 1320, movetime: 150, blunder: 0.12, fallback: AI.LEVELS[0] },
     { elo: 1200, engine: 'stockfish', uciElo: 1320, movetime: 150, fallback: AI.LEVELS[1] },
@@ -784,116 +617,73 @@
     { elo: 1800, engine: 'stockfish', uciElo: 1890, movetime: 250, fallback: AI.LEVELS[4] },
     { elo: 2000, engine: 'stockfish', uciElo: 2090, movetime: 250, fallback: AI.LEVELS[5] },
     { elo: 2200, engine: 'stockfish', uciElo: 2290, movetime: 250, fallback: AI.LEVELS[6] },
-    // Stockfish Lite's Elo limiter reads about 140 low, so 2540 here plays at 2400 (measured; see README).
     { elo: 2400, engine: 'stockfish', uciElo: 2540, movetime: 500, fallback: { maxDepth: 64, timeMs: 1500 } },
   ];
 
   async function botMove(level, moves) {
     const g = gen;
-    if (level.blunder && Math.random() < level.blunder) {
-      const pool = E.legalMoves(game);
-      const m = pool[Math.floor(Math.random() * pool.length)];
-      return g === gen && m ? uciOf(m) : null;
-    }
-    let r = null;
-    if (level.engine === 'stockfish' && await stockfish.load()) {
-      r = await stockfish.request({ moves, elo: level.uciElo, movetime: level.movetime });
-    } else {
-      r = await builtin.think({ fen: E.START_FEN, moves, ...(level.fallback || level) });
-    }
+    if (level.blunder && Math.random() < level.blunder) { const pool = E.legalMoves(game), m = pool[Math.floor(Math.random() * pool.length)]; return g === gen && m ? uciOf(m) : null; }
+    const r = level.engine === 'stockfish' && await stockfish.load()
+      ? await stockfish.request({ moves, elo: level.uciElo, movetime: level.movetime })
+      : await builtin.think({ fen: E.START_FEN, moves, ...(level.fallback || level) });
     return g === gen && r ? r.move : null;
   }
 
   async function analyze(moves, urgent) {
     const g = gen;
     let r = null;
-    if (review && review.deep && await deepStockfish.load()) r = await deepStockfish.request({ moves, nodes: DEEP_REVIEW_NODES, multipv: 2 }, urgent);
+    if (review?.deep && await deepStockfish.load()) r = await deepStockfish.request({ moves, nodes: DEEP_REVIEW_NODES, multipv: 2 }, urgent);
     else if (await reviewPool.load()) r = await reviewPool.request({ moves, nodes: REVIEW_NODES, multipv: 2 }, urgent);
-    else {
-      const t = await builtin.think({ fen: E.START_FEN, moves, timeMs: 900, window: 250 });
-      if (t) r = { best: t.best, score: t.bestScore, second: t.lines[1] ? t.lines[1].score : null, pv: [t.best] };
-    }
+    else { const t = await builtin.think({ fen: E.START_FEN, moves, timeMs: 900, window: 250 }); if (t) r = { best: t.best, score: t.bestScore, second: t.lines[1] ? t.lines[1].score : null, pv: [t.best] }; }
     return g === gen ? r : null;
   }
-  const engineLabel = () => (review && review.deep ? `Stockfish 19 (full), ${DEEP_REVIEW_NODES / 1e6}M nodes per position, running on your device`
+  const engineLabel = () => (review?.deep ? `Stockfish 19 (full), ${DEEP_REVIEW_NODES / 1e6}M nodes per position, running on your device`
     : sfOk === null ? 'Loading Stockfish…' : sfOk ? `Stockfish 19 Lite, ${REVIEW_NODES / 1000}k nodes per position, on your device` : 'Built-in engine (Stockfish could not start)');
 
   // ---- State ----
-  const $ = (id) => document.getElementById(id);
   const boardEl = $('board'), statusEl = $('status'), levelEl = $('level');
-  levelEl.max = LEVELS.length - 1;
-  levelEl.value = '2';
+  levelEl.max = LEVELS.length - 1; levelEl.value = '2';
   $('levelDots').innerHTML = LEVELS.map((_, i) => `<i style="left:${(i / (LEVELS.length - 1)) * 100}%"></i>`).join('');
   function showLevel() {
-    const l = LEVELS[+levelEl.value], name = `${LEVEL_NAMES[l.elo]}${l.engine ? ' (Stockfish)' : ''}`;
+    const l = LEVELS[+levelEl.value], name = `${LEVEL_NAMES[l.elo]} (Stockfish)`;
     $('levelVal').textContent = l.elo;
     levelEl.setAttribute('aria-valuetext', `${l.elo} · ${name}`);
     $('levelWrap').title = `${l.elo} · ${name}`;
   }
   showLevel();
-  // Opponent (bot or a second player at this board) and the color you take against the bot;
-  // "random" is settled once per game into myColor.
-  let opponent = 'bot', side = 'w', myColor = 'w';
-  let nextOpponent = opponent, nextSide = side;
-  function setSeg(id, v) {
-    $(id).querySelectorAll('button').forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
-  }
-  function bindSeg(id, set) {
-    $(id).querySelectorAll('button').forEach((b) => { b.onclick = () => set(b.dataset.v); });
-  }
+
+  let opponent = 'bot', side = 'w', myColor = 'w', nextOpponent = opponent, nextSide = side;
+  const setSeg = (id, v) => $(id).querySelectorAll('button').forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  const bindSeg = (id, fn) => $(id).querySelectorAll('button').forEach((b) => { b.onclick = () => fn(b.dataset.v); });
   let game, history, sans, ucis, selected, flipped = false, thinking = false, endShown = false, pendingPromo = null, resigned = null;
-  let review = null;
-  let liveView = null; // index into positions() while stepping back through a game in play; null = the live position
-  let tab = 'play';
-  function setTab(t) { tab = t; render(); }
-  let imported = null; // PGN header tags of an imported game
-  let savedId = null; // My games record of the game on the board, if it has one
+  let review = null, liveView = null, tab = 'play', imported = null, savedId = null, libraryId = null, resignTimer = null, renderQueued = false, deepError = '';
 
   const positions = () => history.concat([game]);
   const aiColor = () => (opponent === 'bot' ? other(myColor) : null);
-  function gameStatus() {
-    if (resigned) return { over: true, result: 'resign', winner: other(resigned), check: false };
-    return E.status(game);
-  }
+  const gameStatus = () => (resigned ? { over: true, result: 'resign', winner: other(resigned), check: false } : E.status(game));
   const humanTurn = () => !review && liveView === null && !thinking && game.turn !== aiColor() && !gameStatus().over;
 
-  function startConfiguredGame() {
-    opponent = nextOpponent;
-    side = nextSide;
-    newGame();
-  }
-
+  function startConfiguredGame() { opponent = nextOpponent; side = nextSide; newGame(); }
   function newGame() {
-    cancelEngine();
-    thinking = false;
-    game = E.newGame();
-    history = []; sans = []; ucis = [];
-    selected = null; pendingPromo = null; endShown = false; resigned = null; review = null; liveView = null; imported = null; savedId = null;
-    $('saveBar').hidden = true;
-    $('importSaveNotice').hidden = true;
-    $('savePgn').disabled = false;
-    $('retryImportSave').onclick = null;
+    cancelEngine(); thinking = false; game = E.newGame(); history = []; sans = []; ucis = [];
+    selected = pendingPromo = endShown = resigned = review = liveView = imported = savedId = null;
+    $('saveBar').hidden = $('importSaveNotice').hidden = true;
+    $('savePgn').disabled = false; $('retryImportSave').onclick = null;
     closeModal('endModal'); closeModal('promoModal');
     myColor = side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : side;
     flipped = opponent === 'bot' && myColor === 'b';
-    render();
-    maybeAI();
+    render(); maybeAI();
   }
 
   function doMove(m) {
-    sans.push(E.san(game, m));
-    ucis.push(uciOf(m));
-    history.push(game);
-    game = E.makeMove(game, m);
-    selected = null; liveView = null;
-    render();
-    maybeAI();
+    sans.push(E.san(game, m)); ucis.push(uciOf(m)); history.push(game);
+    game = E.makeMove(game, m); selected = liveView = null;
+    render(); maybeAI();
   }
 
   function maybeAI() {
     if (review || game.turn !== aiColor() || gameStatus().over) return;
-    thinking = true;
-    render();
+    thinking = true; render();
     const started = Date.now();
     botMove(LEVELS[+levelEl.value], ucis.slice()).then((u) => {
       if (!u) return;
@@ -908,52 +698,41 @@
 
   function undo() {
     if (!history.length || review) return;
-    cancelEngine();
-    thinking = false;
-    resigned = null;
+    cancelEngine(); thinking = false; resigned = null;
     do { game = history.pop(); sans.pop(); ucis.pop(); } while (history.length && game.turn === aiColor());
-    selected = null; endShown = false; liveView = null;
-    render();
-    maybeAI();
+    selected = endShown = liveView = null;
+    render(); maybeAI();
   }
 
-  let resignTimer = null;
   function resign() {
     const btn = $('resign');
     if (review || gameStatus().over) return;
     if (!btn.classList.contains('armed')) {
       btn.classList.add('armed'); btn.textContent = 'Confirm resign';
-      clearTimeout(resignTimer);
-      resignTimer = setTimeout(() => { btn.classList.remove('armed'); btn.textContent = 'Resign'; }, 3000);
+      clearTimeout(resignTimer); resignTimer = setTimeout(() => { btn.classList.remove('armed'); btn.textContent = 'Resign'; }, 3000);
       return;
     }
-    clearTimeout(resignTimer);
-    btn.classList.remove('armed'); btn.textContent = 'Resign';
-    cancelEngine();
-    thinking = false;
-    resigned = aiColor() ? other(aiColor()) : game.turn;
+    clearTimeout(resignTimer); btn.classList.remove('armed'); btn.textContent = 'Resign';
+    cancelEngine(); thinking = false; resigned = aiColor() ? other(aiColor()) : game.turn;
     render();
   }
 
-  // ---- Input: tap a piece then a square, or drag. In review, moves start a variation. ----
+  // ---- Board input: click, drag, keyboard, annotations ----
   const boardState = () => (review ? curNode().state : game);
   const canMove = () => (review ? !E.status(curNode().state).over : humanTurn());
   const legalTo = (from, to) => E.legalMoves(boardState()).filter((m) => m.from === from && m.to === to);
-  function commit(m) { if (review) reviewMove(m); else doMove(m); }
-  function play(options, keyboard = false) { if (options.length > 1) openPromo(options, keyboard); else commit(options[0]); }
-  // Drag: the piece follows the pointer in a floating ghost that lives outside the board, so re-renders don't drop it.
-  // Annotations: Shift + click (or right-click) marks a square, Shift + drag (or right-drag) draws an arrow.
-  let drag = null, deselectOnUp = false, ann = null;
+  const commit = (m) => (review ? reviewMove(m) : doMove(m));
+  const play = (options, keyboard = false) => (options.length > 1 ? openPromo(options, keyboard) : commit(options[0]));
+  let drag = null, deselectOnUp = false, ann = null, focusSquare = 52;
   const marks = { view: null, arrows: [], squares: [] };
   const USER_ARROW = 'rgba(255, 170, 0, .8)';
-  const squareAt = (x, y) => { const el = document.elementFromPoint(x, y); const sq = el && el.closest('#board .sq'); return sq ? +sq.dataset.i : null; };
+  const squareAt = (x, y) => { const sq = document.elementFromPoint(x, y)?.closest('#board .sq'); return sq ? +sq.dataset.i : null; };
   const sqEl = (i) => boardEl.querySelector(`.sq[data-i="${i}"]`);
-  let focusSquare = 52; // e2
+  const clearMarks = () => { if (!marks.arrows.length && !marks.squares.length) return false; marks.arrows = []; marks.squares = []; return true; };
+
   boardEl.addEventListener('focusin', (e) => {
     if (!e.target.matches('.sq')) return;
-    sqEl(focusSquare).tabIndex = -1;
-    focusSquare = +e.target.dataset.i;
-    e.target.tabIndex = 0;
+    sqEl(focusSquare).tabIndex = -1; focusSquare = +e.target.dataset.i; e.target.tabIndex = 0;
   });
   function activateSquare(i) {
     if (!canMove() || pendingPromo) return;
@@ -966,128 +745,86 @@
   }
   boardEl.addEventListener('keydown', (e) => {
     if (!e.target.matches('.sq')) return;
-    const i = +e.target.dataset.i;
-    const direction = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[e.key];
+    const i = +e.target.dataset.i, direction = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[e.key];
     if (!direction && e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (!direction) {
-      if (!e.repeat) activateSquare(i);
-      return;
-    }
+    e.preventDefault(); e.stopPropagation();
+    if (!direction) { if (!e.repeat) activateSquare(i); return; }
     const next = i + (flipped ? -direction : direction);
-    if (next < 0 || next >= 64 || (Math.abs(direction) === 1 && Math.floor(next / 8) !== Math.floor(i / 8))) return;
+    if (next < 0 || next >= 64 || (Math.abs(direction) === 1 && (next >> 3) !== (i >> 3))) return;
     sqEl(next).focus();
   });
   boardEl.addEventListener('click', (e) => {
-    // Assistive technology can activate a button without a pointer event.
     const square = e.target.closest('.sq');
     if (!e.detail && square) { square.focus(); activateSquare(+square.dataset.i); }
   });
-  function moveGhost(x, y) {
-    if (drag && drag.ghost) drag.ghost.style.transform = `translate(${x - drag.size / 2}px, ${y - drag.size / 2}px)`;
-  }
+  const moveGhost = (x, y) => { if (drag?.ghost) drag.ghost.style.transform = `translate(${x - drag.size / 2}px, ${y - drag.size / 2}px)`; };
   function setDragOver(i) {
     if (drag.over === i) return;
-    if (drag.over !== null) { const el = sqEl(drag.over); if (el) el.classList.remove('drag-over'); }
+    if (drag.over !== null) sqEl(drag.over)?.classList.remove('drag-over');
     drag.over = i;
-    if (i !== null && i !== drag.from) { const el = sqEl(i); if (el) el.classList.add('drag-over'); }
+    if (i !== null && i !== drag.from) sqEl(i)?.classList.add('drag-over');
   }
-  function endDrag() {
-    if (!drag) return;
-    if (drag.ghost) drag.ghost.remove();
-    drag = null;
-  }
+  const endDrag = () => { if (drag) { drag.ghost?.remove(); drag = null; } };
   function drawAnnPreview() {
-    const old = boardEl.querySelector('.arrows.preview');
-    if (old) old.remove();
+    boardEl.querySelector('.arrows.preview')?.remove();
     if (ann && ann.to !== null && ann.to !== ann.from) boardEl.insertAdjacentHTML('beforeend', arrowSVG(ann.from, ann.to, USER_ARROW, 'preview'));
-  }
-  function clearMarks() {
-    if (!marks.arrows.length && !marks.squares.length) return false;
-    marks.arrows = []; marks.squares = [];
-    return true;
   }
 
   boardEl.addEventListener('contextmenu', (e) => e.preventDefault());
   boardEl.addEventListener('dragstart', (e) => e.preventDefault());
-  boardEl.addEventListener('mousedown', (e) => e.preventDefault()); // Shift+click would otherwise select page text
+  boardEl.addEventListener('mousedown', (e) => e.preventDefault());
   boardEl.addEventListener('pointerdown', (e) => {
     const i = squareAt(e.clientX, e.clientY);
     if (i === null) return;
     e.preventDefault(); // no native text selection or image drag
     if (drag || ann) return;
-    if (e.button === 2 || (e.button === 0 && e.shiftKey)) {
-      ann = { from: i, to: i, id: e.pointerId };
-      boardEl.setPointerCapture(e.pointerId);
-      return;
-    }
+    if (e.button === 2 || (e.button === 0 && e.shiftKey)) { ann = { from: i, to: i, id: e.pointerId }; boardEl.setPointerCapture(e.pointerId); return; }
     if (e.button !== 0) return;
     const cleared = clearMarks();
     if (!review && liveView !== null) return liveGoto(sans.length);
     if (!canMove()) { if (cleared) render(); return; }
     const st = boardState(), p = st.board[i];
-    if (selected !== null && legalTo(selected, i).length) { play(legalTo(selected, i)); return; }
+    if (selected !== null && legalTo(selected, i).length) return play(legalTo(selected, i));
     if (p && p.c === st.turn) {
       deselectOnUp = selected === i; selected = i;
-      const size = sqEl(i).getBoundingClientRect().width;
-      const ghost = document.createElement('div');
-      ghost.className = 'drag-ghost';
-      ghost.style.width = ghost.style.height = size + 'px';
-      ghost.innerHTML = pieceSVG(p.t, p.c);
-      document.body.appendChild(ghost);
+      const size = sqEl(i).getBoundingClientRect().width, ghost = document.createElement('div');
+      ghost.className = 'drag-ghost'; ghost.style.width = ghost.style.height = size + 'px';
+      ghost.innerHTML = pieceSVG(p.t, p.c); document.body.appendChild(ghost);
       drag = { from: i, id: e.pointerId, ghost, size, over: null };
-      moveGhost(e.clientX, e.clientY);
-      boardEl.setPointerCapture(e.pointerId);
-      render();
-      setDragOver(i);
+      moveGhost(e.clientX, e.clientY); boardEl.setPointerCapture(e.pointerId);
+      render(); setDragOver(i);
     } else { selected = null; render(); }
   });
   boardEl.addEventListener('pointermove', (e) => {
-    if (drag && e.pointerId === drag.id) {
-      moveGhost(e.clientX, e.clientY);
-      setDragOver(squareAt(e.clientX, e.clientY));
-    } else if (ann && e.pointerId === ann.id) {
-      const i = squareAt(e.clientX, e.clientY);
-      if (i !== ann.to) { ann.to = i; drawAnnPreview(); }
-    }
+    if (drag && e.pointerId === drag.id) { moveGhost(e.clientX, e.clientY); setDragOver(squareAt(e.clientX, e.clientY)); }
+    else if (ann && e.pointerId === ann.id) { const i = squareAt(e.clientX, e.clientY); if (i !== ann.to) { ann.to = i; drawAnnPreview(); } }
   });
   boardEl.addEventListener('pointerup', (e) => {
     if (ann && e.pointerId === ann.id) {
-      const { from } = ann, to = squareAt(e.clientX, e.clientY);
-      ann = null;
-      if (to === from) {
-        const k = marks.squares.indexOf(from);
-        if (k >= 0) marks.squares.splice(k, 1); else marks.squares.push(from);
-      } else if (to !== null) {
-        const k = marks.arrows.findIndex((a) => a.from === from && a.to === to);
-        if (k >= 0) marks.arrows.splice(k, 1); else marks.arrows.push({ from, to });
-      }
-      render();
-      return;
+      const { from } = ann, to = squareAt(e.clientX, e.clientY); ann = null;
+      if (to === from) { const k = marks.squares.indexOf(from); k >= 0 ? marks.squares.splice(k, 1) : marks.squares.push(from); }
+      else if (to !== null) { const k = marks.arrows.findIndex((a) => a.from === from && a.to === to); k >= 0 ? marks.arrows.splice(k, 1) : marks.arrows.push({ from, to }); }
+      return render();
     }
     if (!drag || e.pointerId !== drag.id) return;
     const from = drag.from, i = squareAt(e.clientX, e.clientY);
     endDrag();
-    if (i === from) { if (deselectOnUp) selected = null; render(); }
-    else if (i !== null && canMove() && legalTo(from, i).length) play(legalTo(from, i));
-    else render(); // dropped off the board or on an illegal square: snap back, keep the piece selected
+    if (i === from) { if (deselectOnUp) selected = null; return render(); }
+    if (i !== null && canMove() && legalTo(from, i).length) return play(legalTo(from, i));
+    render();
   });
   boardEl.addEventListener('pointercancel', () => { ann = null; endDrag(); render(); });
 
   function openPromo(options, keyboard) {
     pendingPromo = options;
-    const box = $('promoChoices');
-    box.innerHTML = '';
+    const box = $('promoChoices'); box.innerHTML = '';
     for (const t of ['q', 'r', 'b', 'n']) {
       const b = document.createElement('button');
-      b.title = pieceName(t);
-      b.innerHTML = pieceSVG(t, boardState().turn);
+      b.title = PIECE_NAMES[t]; b.innerHTML = pieceSVG(t, boardState().turn);
       b.onclick = () => {
         closeModal('promoModal');
         const m = pendingPromo.find((o) => o.promo === t);
-        pendingPromo = null;
-        commit(m);
+        pendingPromo = null; commit(m);
         if (keyboard) sqEl(m.to).focus();
       };
       box.appendChild(b);
@@ -1095,89 +832,65 @@
     $('promoModal').classList.add('open');
     if (keyboard) box.firstElementChild.focus();
   }
-  function closeModal(id) { $(id).classList.remove('open'); }
+  const closeModal = (id) => $(id).classList.remove('open');
 
   // ---- Review ----
-  const RS = window.ReviewStats, winPct = RS.winPct;
-  function fmtEval(cp) { // cp from White's view
-    if (Math.abs(cp) >= AI.MATE_BOUND) { const n = Math.ceil((MATE - Math.abs(cp)) / 2); return (cp > 0 ? '' : '-') + 'M' + n; }
-    return (cp > 0 ? '+' : '') + (cp / 100).toFixed(1);
-  }
-  function uciOf(m) { return E.squareName(m.from) + E.squareName(m.to) + (m.promo || ''); }
-  function findUci(s, u) { return E.legalMoves(s).find((m) => uciOf(m) === u); }
+  const fmtEval = (cp) => (Math.abs(cp) >= AI.MATE_BOUND ? (cp > 0 ? '' : '-') + 'M' + Math.ceil((MATE - Math.abs(cp)) / 2) : (cp > 0 ? '+' : '') + (cp / 100).toFixed(1));
+  const uciOf = (m) => E.squareName(m.from) + E.squareName(m.to) + (m.promo || '');
+  const findUci = (s, u) => E.legalMoves(s).find((m) => uciOf(m) === u);
   const moveNo = (ply) => `${Math.floor(ply / 2) + 1}${ply % 2 ? '…' : '.'} `;
 
-  // A move "sacrifices" material if the moved piece can be won by the opponent for less than it is worth.
   function isSacrifice(before, next) {
-    const m = next.lastMove;
-    const V = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
-    const piece = next.board[m.to];
+    const m = next.lastMove, piece = next.board[m.to];
     if (!piece || piece.t === 'p' || piece.t === 'k') return false;
-    const gained = m.enPassant ? 1 : before.board[m.to] ? V[before.board[m.to].t] : 0;
+    const val = (t) => (t === 'k' ? 100 : PIECE_VAL[t]);
+    const gained = m.enPassant ? 1 : before.board[m.to] ? PIECE_VAL[before.board[m.to].t] : 0;
     const caps = E.legalMoves(next).filter((x) => x.to === m.to);
     if (!caps.length) return false;
-    const cheapest = caps.reduce((a, x) => (V[next.board[x.from].t] < V[next.board[a.from].t] ? x : a));
-    const minA = V[next.board[cheapest.from].t];
+    const cheapest = caps.reduce((a, x) => (val(next.board[x.from].t) < val(next.board[a.from].t) ? x : a));
     const defended = E.legalMoves(E.makeMove(next, cheapest)).some((x) => x.to === m.to);
-    return (defended ? V[piece.t] - minA : V[piece.t]) - gained >= 2;
+    return (defended ? PIECE_VAL[piece.t] - val(next.board[cheapest.from].t) : PIECE_VAL[piece.t]) - gained >= 2;
   }
 
-  // Moves too natural to call Great even when they are the only good one: getting out of check,
-  // recapturing on the square just taken, or taking a piece nobody defends.
   function isObvious(before, next) {
-    const m = next.lastMove;
     if (E.inCheck(before)) return true;
     if (!next.captured) return false;
-    if (before.captured && before.lastMove && before.lastMove.to === m.to) return true;
-    return !E.legalMoves(next).some((x) => x.to === m.to);
+    const m = next.lastMove;
+    return (before.captured && before.lastMove && before.lastMove.to === m.to) || !E.legalMoves(next).some((x) => x.to === m.to);
   }
 
-  // Classify the move from `before` to `next`, given engine analysis of both positions (side-to-move
-  // view). Labels follow chess.com: Best is only the engine's top move, the rest are graded by the
-  // expected points given away (Excellent ≤ 2, Good ≤ 5, Inaccuracy ≤ 10, Mistake ≤ 20, else Blunder),
-  // and a Mistake or Blunder right after the opponent's own Mistake or Blunder is a Miss: the chance
-  // to punish it went begging. prevLoss is the opponent's previous move's loss (null if unknown).
-  const EP = RS.expectedPoints;
   function classifyMove(before, next, a, b, uci, book, prevLoss) {
-    const epBefore = EP(a.score), epAfter = EP(-b.score);
-    const loss = Math.max(0, epBefore - epAfter);
+    const epBefore = EP(a.score), epAfter = EP(-b.score), loss = Math.max(0, epBefore - epAfter);
     let c;
     if (book) c = 'book';
     else if (uci === a.best || loss === 0) {
       c = 'best';
       if (uci === a.best && epBefore < 97 && epAfter >= 45 && isSacrifice(before, next)) c = 'brilliant';
-      else if (uci === a.best && a.second !== null && epBefore - EP(a.second) >= 12 && epAfter >= 30 && epBefore < 95
-        && !isObvious(before, next)) c = 'great';
+      else if (uci === a.best && a.second !== null && epBefore - EP(a.second) >= 12 && epAfter >= 30 && epBefore < 95 && !isObvious(before, next)) c = 'great';
     } else if (loss <= 2) c = 'excellent';
     else if (loss <= 5) c = 'good';
     else if (loss <= 10) c = 'inaccuracy';
     else if (prevLoss !== null && prevLoss > 10 && loss <= prevLoss + 5) c = 'miss';
     else if (loss <= 20) c = 'mistake';
     else c = 'blunder';
-    const cpLoss = Math.max(0, RS.cpClamp(a.score) - RS.cpClamp(-b.score));
-    const wpBefore = winPct(a.score), wpAfter = winPct(-b.score);
-    return { c, loss, cpLoss, acc: c === 'book' ? 100 : RS.moveAccuracy(loss), counted: c !== 'book', decided: RS.decided(wpBefore, wpAfter) };
+    return {
+      c, loss, cpLoss: Math.max(0, RS.cpClamp(a.score) - RS.cpClamp(-b.score)),
+      acc: c === 'book' ? 100 : RS.moveAccuracy(loss), counted: c !== 'book', decided: RS.decided(winPct(a.score), winPct(-b.score)),
+    };
   }
 
   async function analysisFor(state, moves, urgent) {
     const st = E.status(state);
-    if (st.over && st.result === 'checkmate') return { score: -MATE, best: null, second: null, pv: [] };
-    if (st.over) return { score: 0, best: null, second: null, pv: [] };
+    if (st.over) return { score: st.result === 'checkmate' ? -MATE : 0, best: null, second: null, pv: [] };
     return analyze(moves, urgent);
   }
 
-  // The review splits the game into one run of consecutive positions per worker. Each run starts from
-  // a cleared hash, warmed on the REVIEW_WARMUP positions before it, then searches its positions in
-  // order like a single worker would, so the same game always gets the same review on a given
-  // number of cores.
-  const REVIEW_WARMUP = 2;
   function poolAnalyses(pos, onSearch) {
     const g = gen, n = pos.length, size = Math.ceil(n / reviewPool.size), out = [];
     for (let s = 0; s < n; s += size) {
       const chain = [];
       for (let i = Math.max(0, s - REVIEW_WARMUP); i < Math.min(n, s + size); i++) {
-        if (E.status(pos[i]).over) continue;
-        chain.push({ i, moves: ucis.slice(0, i), nodes: REVIEW_NODES, multipv: 2, fresh: !chain.length });
+        if (!E.status(pos[i]).over) chain.push({ i, moves: ucis.slice(0, i), nodes: REVIEW_NODES, multipv: 2, fresh: !chain.length });
       }
       onSearch(0, chain.length);
       reviewPool.chain(chain).forEach((p, k) => {
@@ -1188,83 +901,65 @@
     return pos.map((p, i) => out[i] || analysisFor(p, ucis.slice(0, i), false));
   }
 
-  // Deep review re-analyzes the game with the full Stockfish 19, downloading it first if needed.
-  let deepError = '';
+  const queueRender = () => { if (!renderQueued) { renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); } };
+
   async function startReview(deep) {
     if (!history.length) return;
     deep = deep === true;
-    cancelEngine();
-    thinking = false; selected = null;
-    closeModal('endModal');
-    const pos = positions();
-    const cur = review ? review.cur : { line: -1, k: liveView ?? pos.length - 1 };
+    cancelEngine(); thinking = false; selected = null; closeModal('endModal');
+    const pos = positions(), cur = review ? review.cur : { line: -1, k: liveView ?? pos.length - 1 };
     liveView = null;
-    const ecoPlies = imported ? OB.ecoUrlPlies(imported.ECOUrl, sans) : 0;
-    review = { cur: { line: -1, k: cur.line < 0 ? cur.k : pos.length - 1 }, analysis: new Array(pos.length), cls: [], done: 0, searches: 0, searchTotal: 0, lines: [], deep, loading: deep,
-      book: bookPlies(pos.slice(1), ecoPlies), view: review ? review.view : 'summary' };
+    review = {
+      cur: { line: -1, k: cur.line < 0 ? cur.k : pos.length - 1 }, analysis: new Array(pos.length), cls: [],
+      done: 0, searches: 0, searchTotal: 0, lines: [], deep, loading: deep,
+      book: bookPlies(pos.slice(1), imported ? OB.ecoUrlPlies(imported.ECOUrl, sans) : 0), view: review ? review.view : 'summary',
+    };
     const myReview = review;
-    deepError = '';
-    tab = 'review';
-    render();
+    deepError = ''; tab = 'review'; render();
     if (deep) {
       const ok = await deepStockfish.load();
       if (review !== myReview) return;
       review.loading = false;
       if (ok) deepCached = true;
-      else {
-        deepError = 'Deep review needs an internet connection the first time, to download the full engine (about 99 MB). After that it works offline. Showing the normal review instead.';
-        review.deep = false;
-      }
+      else { deepError = 'Deep review needs an internet connection the first time, to download the full engine (about 99 MB). After that it works offline. Showing the normal review instead.'; review.deep = false; }
       render();
     }
-    // A finished review is kept in IndexedDB, keyed by everything that shapes its result, so reviewing
-    // the same game again shows the same analysis at once.
     const key = deep ? null : `review:${REVIEW_NODES}:${reviewPool.size}:${REVIEW_WARMUP}:${ucis.join(' ')}`;
     let cached = null;
-    if (key) try { cached = await idb('readonly', (st) => st.get(key)); } catch (e) { /* no storage */ }
+    if (key) try { cached = await idb('readonly', (st) => st.get(key)); } catch (e) {}
     if (review !== myReview) return;
     const pooled = !cached && !review.deep && await reviewPool.load();
-    // Queue every position at once so the engine workers run in parallel, then take the results in order.
     const jobs = cached && cached.length === pos.length ? cached.map((a) => Promise.resolve(a))
-      : pooled ? poolAnalyses(pos, (done, total) => {
-        // Progress counts every finished search, warm-up ones included, in whatever order the workers finish them.
-        if (review !== myReview) return;
-        review.searches += done; review.searchTotal += total;
-        if (done) queueRender();
-      }) : pos.map((p, i) => analysisFor(p, ucis.slice(0, i), false));
+      : pooled ? poolAnalyses(pos, (done, total) => { if (review === myReview) { review.searches += done; review.searchTotal += total; if (done) queueRender(); } })
+      : pos.map((p, i) => analysisFor(p, ucis.slice(0, i), false));
     for (let i = 0; i < pos.length; i++) {
       if (review !== myReview) return;
       if (!review.analysis[i]) {
         const a = await jobs[i];
         if (!a || review !== myReview) return;
-        if (!review.analysis[i]) review.analysis[i] = a;
+        review.analysis[i] = a;
       }
       review.done = i + 1;
       if (i > 0) {
         const prev = review.cls[i - 2];
-        review.cls[i - 1] = classifyMove(pos[i - 1], pos[i], review.analysis[i - 1], review.analysis[i], ucis[i - 1],
-          i - 1 < review.book, prev ? prev.loss : null);
+        review.cls[i - 1] = classifyMove(pos[i - 1], pos[i], review.analysis[i - 1], review.analysis[i], ucis[i - 1], i - 1 < review.book, prev ? prev.loss : null);
       }
-      // Results can land many at once; one render per frame keeps the page responsive.
       queueRender();
     }
     if (pooled && key) Promise.all(jobs).then((all) => { if (all.every(Boolean)) idb('readwrite', (st) => st.put(all, key)).catch(() => {}); });
   }
-  let renderQueued = false;
-  function queueRender() { if (!renderQueued) { renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); } }
-  function exitReview() { cancelEngine(); review = null; selected = null; tab = 'play'; render(); maybeAI(); }
 
-  // The position being viewed in review: on the main line, or k moves into variation `line`.
+  const exitReview = () => { cancelEngine(); review = null; selected = null; tab = 'play'; render(); maybeAI(); };
+
   function curNode() {
-    const c = review.cur, pos = positions();
+    const c = review.cur, pos = positions(), k = c.k;
     if (c.line < 0) {
-      const k = c.k;
       return {
         state: pos[k], analysis: review.analysis[k], moves: ucis.slice(0, k), path: pos.slice(0, k + 1),
         move: k > 0 ? { san: sans[k - 1], cls: review.cls[k - 1], prevState: pos[k - 1], prevAnalysis: review.analysis[k - 1], uci: ucis[k - 1], ply: k - 1 } : null,
       };
     }
-    const L = review.lines[c.line], k = c.k;
+    const L = review.lines[c.line];
     return {
       state: L.states[k - 1], analysis: L.analysis[k - 1], moves: ucis.slice(0, L.start).concat(L.moves.slice(0, k)),
       path: pos.slice(0, L.start + 1).concat(L.states.slice(0, k)),
@@ -1275,20 +970,17 @@
     };
   }
 
-  // A move played on the board during review follows the game, an existing variation, or starts a new one.
   function reviewMove(m) {
-    const c = review.cur, node = curNode(), u = uciOf(m);
-    const next = E.makeMove(node.state, m), san = E.san(node.state, m);
-    selected = null;
-    review.view = 'steps';
+    const c = review.cur, node = curNode(), u = uciOf(m), next = E.makeMove(node.state, m), san = E.san(node.state, m);
+    selected = null; review.view = 'steps';
     if (c.line < 0) {
-      if (c.k < ucis.length && ucis[c.k] === u) { review.cur = { line: -1, k: c.k + 1 }; render(); return; }
+      if (c.k < ucis.length && ucis[c.k] === u) { review.cur = { line: -1, k: c.k + 1 }; return render(); }
       let li = review.lines.findIndex((l) => l.start === c.k && l.moves[0] === u);
       if (li < 0) { review.lines.push({ start: c.k, moves: [u], sans: [san], states: [next], analysis: [], cls: [] }); li = review.lines.length - 1; }
       review.cur = { line: li, k: 1 };
     } else {
       const L = review.lines[c.line];
-      if (c.k < L.moves.length && L.moves[c.k] === u) { review.cur = { line: c.line, k: c.k + 1 }; render(); return; }
+      if (c.k < L.moves.length && L.moves[c.k] === u) { review.cur = { line: c.line, k: c.k + 1 }; return render(); }
       for (const arr of [L.moves, L.sans, L.states, L.analysis, L.cls]) arr.length = Math.min(arr.length, c.k);
       L.moves.push(u); L.sans.push(san); L.states.push(next);
       review.cur = { line: c.line, k: c.k + 1 };
@@ -1298,8 +990,7 @@
   }
 
   async function analyzeVariation(L, k) {
-    const myReview = review, state = L.states[k - 1];
-    const moves = ucis.slice(0, L.start).concat(L.moves.slice(0, k));
+    const myReview = review, state = L.states[k - 1], moves = ucis.slice(0, L.start).concat(L.moves.slice(0, k));
     const prevState = k > 1 ? L.states[k - 2] : positions()[L.start];
     let prev = k > 1 ? L.analysis[k - 2] : review.analysis[L.start];
     if (!prev) {
@@ -1310,43 +1001,28 @@
     const a = L.analysis[k - 1] && L.states[k - 1] === state ? L.analysis[k - 1] : await analysisFor(state, moves, true);
     if (!a || review !== myReview || L.states[k - 1] !== state) return;
     L.analysis[k - 1] = a;
-    const book = review.book >= L.start && bookPlies(L.states.slice(0, k)) === k;
-    const prevCls = k > 1 ? L.cls[k - 2] : review.cls[L.start - 1];
+    const book = review.book >= L.start && bookPlies(L.states.slice(0, k)) === k, prevCls = k > 1 ? L.cls[k - 2] : review.cls[L.start - 1];
     L.cls[k - 1] = classifyMove(prevState, state, prev, a, L.moves[k - 1], book, prevCls ? prevCls.loss : null);
     render();
   }
 
   function goto(line, k) {
     if (!review) return;
-    if (line < 0) k = Math.max(0, Math.min(positions().length - 1, k));
-    else k = Math.max(1, Math.min(review.lines[line].moves.length, k));
+    k = line < 0 ? Math.max(0, Math.min(positions().length - 1, k)) : Math.max(1, Math.min(review.lines[line].moves.length, k));
     review.cur = { line, k }; review.view = 'steps'; selected = null; render();
   }
-  // Step through the moves of a game in play (k = moves shown); the live position is k = sans.length
-  function liveGoto(k) {
-    k = Math.max(0, Math.min(sans.length, k));
-    liveView = k === sans.length ? null : k; selected = null; render();
-  }
-  function step(d) {
-    const c = review.cur;
-    if (c.line < 0) return goto(-1, c.k + d);
-    if (c.k + d < 1) return goto(-1, review.lines[c.line].start);
-    goto(c.line, c.k + d);
-  }
+  const liveGoto = (k) => { k = Math.max(0, Math.min(sans.length, k)); liveView = k === sans.length ? null : k; selected = null; render(); };
+  const step = (d) => { const c = review.cur; goto(c.line < 0 || c.k + d < 1 ? -1 : c.line, c.line < 0 ? c.k + d : c.k + d < 1 ? review.lines[c.line].start : c.k + d); };
   function deleteLine(li) {
-    const L = review.lines[li];
-    review.lines.splice(li, 1);
-    if (review.cur.line === li) review.cur = { line: -1, k: L.start };
-    else if (review.cur.line > li) review.cur.line--;
+    const L = review.lines[li]; review.lines.splice(li, 1);
+    if (review.cur.line === li) review.cur = { line: -1, k: L.start }; else if (review.cur.line > li) review.cur.line--;
     render();
   }
 
   function pvSan(state, pv, max = 10) {
-    const out = [];
-    let s = state;
+    const out = []; let s = state;
     for (const u of (pv || []).slice(0, max)) {
-      const m = findUci(s, u);
-      if (!m) break;
+      const m = findUci(s, u); if (!m) break;
       const ply = (s.fullmove - 1) * 2 + (s.turn === 'b' ? 1 : 0);
       out.push((s.turn === 'w' || !out.length ? moveNo(ply) : '') + E.san(s, m));
       s = E.makeMove(s, m);
@@ -1354,31 +1030,20 @@
     return out.join(' ');
   }
 
-  // Expected-points loss of each main-line move, for the summary.
-  function worstMove() {
-    let w = -1;
-    review.cls.forEach((x, k) => { if (x && x.counted && (w < 0 || x.loss > review.cls[w].loss)) w = k; });
-    return w;
-  }
+  const worstMove = () => review.cls.reduce((w, x, k) => (x && x.counted && (w < 0 || x.loss > review.cls[w].loss) ? k : w), -1);
+
   function graphSVG(pts, n, H, kx = 1, ky = 1) {
-    const W = 300;
+    const W = 300, rx = (4 / (kx || 1)).toFixed(2), ry = (4 / (ky || 1)).toFixed(2);
     let svg = `<rect width="${W}" height="${H}" fill="#403d39"/>`;
     if (pts.length) svg += `<path d="M0 ${H} ${pts.map((p) => `L${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')} L${pts[pts.length - 1][0].toFixed(1)} ${H} Z" fill="#fff"/>`;
     svg += `<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="#888" stroke-width=".6" stroke-dasharray="3 3"/>`;
     review.cls.forEach((x, k) => {
       if (x && ['blunder', 'mistake', 'miss', 'brilliant', 'great'].includes(x.c) && pts[k + 1]) {
-        // The graph stretches to the panel width (preserveAspectRatio=none), so a
-        // fixed-radius circle smears into a wide pill. Counter-scale the dot to
-        // keep it round on screen.
-        const rx = (4 / (kx || 1)).toFixed(2), ry = (4 / (ky || 1)).toFixed(2);
         svg += `<ellipse cx="${pts[k + 1][0]}" cy="${pts[k + 1][1]}" rx="${rx}" ry="${ry}" fill="${CLS[x.c].color}" stroke="#222" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
       }
     });
     const mainIdx = review.cur.line < 0 ? review.cur.k : review.lines[review.cur.line].start;
-    if (review.view === 'steps') {
-      const cx = n > 1 ? (mainIdx / (n - 1)) * W : 0;
-      svg += `<line x1="${cx}" x2="${cx}" y1="0" y2="${H}" stroke="#81b64c" stroke-width="2"/>`;
-    }
+    if (review.view === 'steps') svg += `<line x1="${n > 1 ? (mainIdx / (n - 1)) * W : 0}" x2="${n > 1 ? (mainIdx / (n - 1)) * W : 0}" y1="0" y2="${H}" stroke="#81b64c" stroke-width="2"/>`;
     return svg;
   }
 
@@ -1391,67 +1056,50 @@
     $('reviewProgress').style.transform = `scaleX(${frac})`;
     const p = deepStockfish.progress;
     $('reviewProgressText').textContent = review.loading
-      ? (p && p.total ? `Downloading full Stockfish… ${Math.floor(100 * p.percent)}% of ${Math.round(p.total / 1e6)} MB${p.etaText ? ', ' + p.etaText + ' left' : ''}`
-        : p ? `Downloading full Stockfish… ${Math.round(p.loaded / 1e6)} MB`
-        : 'Starting full Stockfish…')
-      : (deepError ? deepError + ' ' : '') + (review.done < n
-        ? `Analyzing… ${Math.floor(100 * frac)}%`
-        : `Analyzed ${n - 1} moves.`);
+      ? (p?.total ? `Downloading full Stockfish… ${Math.floor(100 * p.percent)}% of ${Math.round(p.total / 1e6)} MB${p.etaText ? ', ' + p.etaText + ' left' : ''}` : p ? `Downloading full Stockfish… ${Math.round(p.loaded / 1e6)} MB` : 'Starting full Stockfish…')
+      : (deepError ? deepError + ' ' : '') + (review.done < n ? `Analyzing… ${Math.floor(100 * frac)}%` : `Analyzed ${n - 1} moves.`);
     $('deepReview').disabled = review.deep;
     $('deepReview').textContent = review.deep ? 'Deep review done' : deepCached ? 'Deep review' : 'Deep review (≈99 MB download)';
     $('engineLabel').textContent = 'Engine: ' + engineLabel();
 
-    // Accuracy and game rating over the game's main line (book and decided moves don't count)
     const moves = pos.slice(1).map((_, k) => review.cls[k] || null);
-    const cpLoss = moves.map((m) => (m && m.counted && !m.decided ? m.cpLoss : null));
+    const cpLoss = moves.map((m) => (m?.counted && !m.decided ? m.cpLoss : null));
     const stats = {};
     for (const c of ['w', 'b']) {
-      const acc = RS.gameAccuracy(null, moves, c);
-      const counted = moves.filter((m, k) => m && m.counted && !m.decided && (k % 2 === 0) === (c === 'w')).length;
-      const al = RS.acpl(cpLoss, c);
-      stats[c] = { acc, rating: RS.gameRating(acc, counted), acpl: al, counted };
+      const acc = RS.gameAccuracy(null, moves, c), counted = moves.filter((m, k) => m?.counted && !m.decided && (k % 2 === 0) === (c === 'w')).length;
+      stats[c] = { acc, rating: RS.gameRating(acc, counted), acpl: RS.acpl(cpLoss, c), counted };
     }
 
-    // Summary: players, accuracy, move counts and game rating, laid out like chess.com's
     if (!steps) {
-      const name = (c) => esc(playerInfo(c).name);
-      const tip = (c) => stats[c].acpl === null ? '' : ` title="Average centipawn loss ${stats[c].acpl.toFixed(0)}"`;
-      let h = `<span></span><span class="hd">${name('w')}</span><span></span><span class="hd">${name('b')}</span>`;
+      const tip = (c) => (stats[c].acpl === null ? '' : ` title="Average centipawn loss ${stats[c].acpl.toFixed(0)}"`);
+      const rt = (c) => (stats[c].rating === null ? '–' : stats[c].rating), rtip = `Needs at least ${RS.MIN_MOVES_FOR_RATING} non-book moves`;
+      let h = `<span></span><span class="hd">${esc(playerInfo('w').name)}</span><span></span><span class="hd">${esc(playerInfo('b').name)}</span>`;
       h += `<span class="lbl">Players</span>${avatar('w')}<span></span>${avatar('b')}`;
-      h += `<span class="lbl">Accuracy</span><span class="box"${tip('w')}>${stats.w.acc === null ? '–' : stats.w.acc.toFixed(1)}</span><span></span>` +
-        `<span class="box b"${tip('b')}>${stats.b.acc === null ? '–' : stats.b.acc.toFixed(1)}</span><span class="sep"></span>`;
+      h += `<span class="lbl">Accuracy</span><span class="box"${tip('w')}>${stats.w.acc === null ? '–' : stats.w.acc.toFixed(1)}</span><span></span><span class="box b"${tip('b')}>${stats.b.acc === null ? '–' : stats.b.acc.toFixed(1)}</span><span class="sep"></span>`;
       for (const k of CLS_ORDER) {
-        const cw = review.cls.filter((x, j) => x && x.c === k && j % 2 === 0).length;
-        const cb = review.cls.filter((x, j) => x && x.c === k && j % 2 === 1).length;
+        const cw = review.cls.filter((x, j) => x?.c === k && j % 2 === 0).length, cb = review.cls.filter((x, j) => x?.c === k && j % 2 === 1).length;
         h += `<span class="lbl">${CLS[k].label}</span><span class="v" style="color:${CLS[k].color}">${cw}</span><span class="ic">${clsIcon(k)}</span><span class="v" style="color:${CLS[k].color}">${cb}</span>`;
       }
-      const rt = (c) => (stats[c].rating === null ? '–' : stats[c].rating);
-      const rtip = `Needs at least ${RS.MIN_MOVES_FOR_RATING} non-book moves`;
-      h += `<span class="sep"></span><button class="lbl rating-help" popovertarget="ratingHelp">Estimated game rating</button><span class="box"${stats.w.rating === null ? ` title="${rtip}"` : ''}>${rt('w')}</span><span></span>` +
-        `<span class="box b"${stats.b.rating === null ? ` title="${rtip}"` : ''}>${rt('b')}</span>`;
+      h += `<span class="sep"></span><button class="lbl rating-help" popovertarget="ratingHelp">Estimated game rating</button><span class="box"${stats.w.rating === null ? ` title="${rtip}"` : ''}>${rt('w')}</span><span></span><span class="box b"${stats.b.rating === null ? ` title="${rtip}"` : ''}>${rt('b')}</span>`;
       $('sumtab').innerHTML = h;
     }
 
-    // Coach bubble: a summary of the game, or a comment on the move that led to the viewed position
-    const cm = $('comment'), a = node.analysis, mv = node.move;
+    const cm = $('comment'), a = node.analysis, mv = node.move, ev = a ? (node.state.turn === 'w' ? a.score : -a.score) : null;
     $('coachFace').innerHTML = pieceSVG('n', 'w', '');
-    const ev = a ? (node.state.turn === 'w' ? a.score : -a.score) : null;
     const chip = ev !== null ? `<span class="chip${ev < 0 ? ' neg' : ''}">${fmtEval(ev)}</span>` : '';
-    const line = a && a.pv && a.pv.length ? `<div class="line">Best line: ${pvSan(node.state, a.pv, 8)}</div>` : '';
+    const line = a?.pv?.length ? `<div class="line">Best line: ${pvSan(node.state, a.pv, 8)}</div>` : '';
     const varTag = review.cur.line >= 0 ? '<span class="tag">Variation</span> ' : '';
     if (!steps) {
       let txt;
       if (review.done < n) txt = 'Analyzing your game… the numbers fill in as Stockfish goes.';
       else {
         const gs = E.status(game), w = worstMove();
-        const res = resigned ? `${NAMES[other(resigned)]} won by resignation.` : gs.result === 'checkmate' ? `${NAMES[gs.winner]} won by checkmate.`
-          : gs.over ? `The game was drawn by ${drawReason(gs.result)}.` : '';
+        const res = resigned ? `${NAMES[other(resigned)]} won by resignation.` : gs.result === 'checkmate' ? `${NAMES[gs.winner]} won by checkmate.` : gs.over ? `The game was drawn by ${drawReason(gs.result)}.` : '';
         let summary = '';
-        if (moves.length && moves.every((m) => m && m.c === 'book')) summary = 'All moves were in the opening book.';
+        if (moves.length && moves.every((m) => m?.c === 'book')) summary = 'All moves were in the opening book.';
         else if (w >= 0) {
           const loss = review.cls[w].loss;
-          summary = loss > 0 ? `The largest drop in expected points was ${loss < 0.1 ? 'less than 0.1' : loss.toFixed(1)} on <b>${moveNo(w)}${sans[w]}</b>.`
-            : 'No non-book move lost expected points.';
+          summary = loss > 0 ? `The largest drop in expected points was ${loss < 0.1 ? 'less than 0.1' : loss.toFixed(1)} on <b>${moveNo(w)}${sans[w]}</b>.` : 'No non-book move lost expected points.';
         }
         txt = (res + ' ' + summary).trim();
       }
@@ -1460,31 +1108,25 @@
     else if (!mv.cls) cm.innerHTML = `<div class="head">${varTag}${mv.san}<span class="chip">…</span></div><div class="sub">Analyzing…</div>`;
     else {
       const k = mv.cls.c;
-      const phrases = { brilliant: 'is brilliant', great: 'is a great move', best: 'is best', excellent: 'is excellent', good: 'is good',
-        book: 'is a book move', inaccuracy: 'is an inaccuracy', mistake: 'is a mistake', miss: 'is a miss', blunder: 'is a blunder' };
+      const phrases = { brilliant: 'is brilliant', great: 'is a great move', best: 'is best', excellent: 'is excellent', good: 'is good', book: 'is a book move', inaccuracy: 'is an inaccuracy', mistake: 'is a mistake', miss: 'is a miss', blunder: 'is a blunder' };
       let sub = k === 'great' ? 'The only move that keeps the advantage.' : k === 'miss' ? 'You missed a chance to punish the last move.' : '';
-      if (mv.prevAnalysis && mv.prevAnalysis.best && mv.prevAnalysis.best !== mv.uci && !['book', 'best'].includes(k)) {
+      if (mv.prevAnalysis?.best && mv.prevAnalysis.best !== mv.uci && !['book', 'best'].includes(k)) {
         const bm = findUci(mv.prevState, mv.prevAnalysis.best);
         if (bm) sub = (sub ? sub + ' ' : '') + `The best move was <b>${E.san(mv.prevState, bm)}</b>.`;
       }
       cm.innerHTML = `<div class="head">${clsIcon(k)}${varTag}<span>${mv.san} ${phrases[k]}</span>${chip}</div>${sub ? `<div class="sub">${sub}</div>` : ''}${line}`;
     }
 
-    // Eval bar (White's share fills from White's side of the board)
     $('evalbar').classList.toggle('flipped', flipped);
     if (ev !== null) {
       $('evalfill').style.transform = `scaleY(${Math.max(3, Math.min(97, winPct(ev))) / 100})`;
-      const num = $('evalnum');
-      num.textContent = fmtEval(ev).replace('+', '');
-      num.className = 'num ' + ((ev >= 0) !== flipped ? 'bottom' : 'top');
+      $('evalnum').textContent = fmtEval(ev).replace('+', '');
+      $('evalnum').className = 'num ' + ((ev >= 0) !== flipped ? 'bottom' : 'top');
     }
-    // Evaluation graph (main line)
     const H = 76, pts = [];
     for (let k = 0; k < n; k++) {
-      const an = review.analysis[k];
-      if (!an) break;
-      const cp = pos[k].turn === 'w' ? an.score : -an.score;
-      pts.push([n > 1 ? (k / (n - 1)) * 300 : 0, H - (winPct(cp) / 100) * H]);
+      const an = review.analysis[k]; if (!an) break;
+      pts.push([n > 1 ? (k / (n - 1)) * 300 : 0, H - (winPct(pos[k].turn === 'w' ? an.score : -an.score) / 100) * H]);
     }
     const gel = $(steps ? 'graph2' : 'graph');
     gel.innerHTML = graphSVG(pts, n, H, (gel.clientWidth || 300) / 300, (gel.clientHeight || H) / H);
@@ -1497,207 +1139,154 @@
   }
 
   // ---- Rendering ----
+  const esc = (t) => t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+  const avatar = (c) => `<span class="avatar ${c}">${pieceSVG('p', c, '')}</span>`;
+  function playerInfo(c) {
+    if (imported) { const n = imported[c === 'w' ? 'White' : 'Black'], elo = imported[c === 'w' ? 'WhiteElo' : 'BlackElo']; return { name: n && n !== '?' ? n : NAMES[c], rating: elo && elo !== '?' ? elo : '' }; }
+    if (!aiColor()) return { name: NAMES[c], rating: '' };
+    return c === aiColor() ? { name: 'Computer', rating: String(LEVELS[+levelEl.value].elo) } : { name: 'You', rating: '' };
+  }
+  const drawReason = (r) => ({ stalemate: 'stalemate', fifty: 'the 50-move rule', repetition: 'threefold repetition', material: 'insufficient material' })[r];
+  function showEnd(st) {
+    $('endTitle').textContent = st.winner ? `${NAMES[st.winner]} wins!` : 'Draw';
+    $('endText').textContent = st.result === 'checkmate' ? 'By checkmate.' : st.result === 'resign' ? 'By resignation.' : `By ${drawReason(st.result)}.`;
+    $('endModal').classList.add('open');
+  }
+
   function render() {
     $('app').classList.toggle('review-on', !!review);
     $('reviewTab').disabled = !review && !history.length;
     if (!review && tab === 'review') tab = 'play';
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.dataset.tab === tab));
     document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + tab));
-    const pos = positions();
-    const node = review ? curNode() : null;
-    const view = review ? node.state : liveView !== null ? pos[liveView] : game;
-    const legal = selected !== null && canMove() ? E.legalMoves(view).filter((m) => m.from === selected) : [];
-    const last = view.lastMove;
-    const kingInCheck = E.inCheck(view) ? view.board.findIndex((p) => p && p.t === 'k' && p.c === view.turn) : -1;
-    const badge = node && node.move && node.move.cls ? node.move.cls.c : null;
+
+    const pos = positions(), node = review ? curNode() : null, view = review ? node.state : liveView !== null ? pos[liveView] : game;
+    const legal = selected !== null && canMove() ? E.legalMoves(view).filter((m) => m.from === selected) : [], last = view.lastMove;
+    const kingInCheck = E.inCheck(view) ? view.board.findIndex((p) => p?.t === 'k' && p.c === view.turn) : -1;
+    const badge = node?.move?.cls ? node.move.cls.c : null;
     if (marks.view !== view) { marks.view = view; marks.arrows = []; marks.squares = []; }
 
     const restoreBoardFocus = boardEl.contains(document.activeElement);
     boardEl.innerHTML = '';
     for (let v = 0; v < 64; v++) {
-      const i = flipped ? 63 - v : v;
-      const r = Math.floor(i / 8), c = i % 8;
-      const d = document.createElement('div');
+      const i = flipped ? 63 - v : v, r = i >> 3, c = i & 7, d = document.createElement('div'), p = view.board[i], target = legal.find((m) => m.to === i);
       d.className = 'sq ' + ((r + c) % 2 ? 'dark' : 'light');
-      d.dataset.i = i;
-      d.setAttribute('role', 'button');
-      d.tabIndex = i === focusSquare ? 0 : -1;
+      d.dataset.i = i; d.setAttribute('role', 'button'); d.tabIndex = i === focusSquare ? 0 : -1;
       d.style.backgroundPosition = `${-((i * 97) % 170)}px ${-((i * 61) % 170)}px`;
       if (last && (last.from === i || last.to === i)) d.classList.add('last');
       if (selected === i) d.classList.add('sel');
       if (marks.squares.includes(i)) d.classList.add('marked');
-      if (drag && drag.from === i) d.classList.add('drag-src');
-      if (drag && drag.over === i && i !== drag.from) d.classList.add('drag-over');
+      if (drag?.from === i) d.classList.add('drag-src');
+      if (drag?.over === i && i !== drag.from) d.classList.add('drag-over');
       if (kingInCheck === i) d.classList.add('check');
-      const target = legal.find((m) => m.to === i);
       if (target) d.classList.add('target', view.board[i] || target.enPassant ? 'capture' : 'quiet');
-      const p = view.board[i];
       if (p) d.innerHTML = pieceSVG(p.t, p.c);
-      d.setAttribute('aria-label', p ? `${NAMES[p.c]} ${pieceName(p.t)} on ${E.squareName(i)}` : `${E.squareName(i)}, empty`);
-      if (badge && last && last.to === i) d.insertAdjacentHTML('beforeend', clsIcon(badge, 'badge'));
+      d.setAttribute('aria-label', p ? `${NAMES[p.c]} ${PIECE_NAMES[p.t]} on ${E.squareName(i)}` : `${E.squareName(i)}, empty`);
+      if (badge && last?.to === i) d.insertAdjacentHTML('beforeend', clsIcon(badge, 'badge'));
       if (v % 8 === 0) d.insertAdjacentHTML('beforeend', `<span class="coord rank">${8 - r}</span>`);
       if (v >= 56) d.insertAdjacentHTML('beforeend', `<span class="coord file">${'abcdefgh'[c]}</span>`);
       boardEl.appendChild(d);
     }
     if (restoreBoardFocus) sqEl(focusSquare).focus({ preventScroll: true });
-    // In review, show the engine's best move as an arrow when the played move wasn't best
-    if (node && node.move && node.move.cls && !['best', 'book', 'brilliant', 'great'].includes(node.move.cls.c)) {
-      const best = node.move.prevAnalysis && node.move.prevAnalysis.best;
-      const bm = best && findUci(node.move.prevState, best);
+    if (node?.move?.cls && !['best', 'book', 'brilliant', 'great'].includes(node.move.cls.c)) {
+      const bm = node.move.prevAnalysis?.best && findUci(node.move.prevState, node.move.prevAnalysis.best);
       if (bm) boardEl.insertAdjacentHTML('beforeend', arrowSVG(bm.from, bm.to));
     }
     for (const a of marks.arrows) boardEl.insertAdjacentHTML('beforeend', arrowSVG(a.from, a.to, USER_ARROW));
     drawAnnPreview();
 
-    // Status line
-    const gs = gameStatus();
-    const historical = !review && liveView !== null;
+    const gs = gameStatus(), historical = !review && liveView !== null;
     let msg = '';
     if (historical) msg = liveView === 0 ? 'Starting position' : 'After ' + moveNo(liveView - 1) + sans[liveView - 1];
     else if (review) msg = 'Game review in progress';
-    else if (gs.over) {
-      if (gs.result === 'checkmate') msg = `Checkmate! ${NAMES[gs.winner]} wins`;
-      else if (gs.result === 'resign') msg = `${NAMES[other(gs.winner)]} resigned. ${NAMES[gs.winner]} wins`;
-      else msg = `Draw by ${drawReason(gs.result)}`;
-    } else if (thinking) msg = `Computer (${LEVELS[+levelEl.value].elo}) is thinking…`;
+    else if (gs.over) msg = gs.result === 'checkmate' ? `Checkmate! ${NAMES[gs.winner]} wins` : gs.result === 'resign' ? `${NAMES[other(gs.winner)]} resigned. ${NAMES[gs.winner]} wins` : `Draw by ${drawReason(gs.result)}`;
+    else if (thinking) msg = `Computer (${LEVELS[+levelEl.value].elo}) is thinking…`;
     else if (imported) msg = `Imported game${imported.Result && imported.Result !== '*' ? ' · ' + imported.Result : ''}${imported.Termination ? ' · ' + imported.Termination : ''}`;
     else if (gs.check) msg = `${NAMES[game.turn]} to move, check!`;
     $('statusSwatch').className = 'swatch ' + (!historical && !review && gs.winner ? gs.winner : view.turn);
-    $('statusText').textContent = msg;
-    $('returnLive').hidden = !historical;
-    statusEl.hidden = !msg;
+    $('statusText').textContent = msg; $('returnLive').hidden = !historical; statusEl.hidden = !msg;
 
-    // Captured pieces (along the viewed line)
-    const caps = { w: [], b: [] };
-    const path = node ? node.path : pos.slice(0, (liveView ?? pos.length - 1) + 1);
+    const caps = { w: [], b: [] }, path = node ? node.path : pos.slice(0, (liveView ?? pos.length - 1) + 1);
     for (let k = 1; k < path.length; k++) if (path[k].captured) caps[path[k - 1].turn].push(path[k].captured);
-    const order = 'qrbnp';
-    // Material lead from the pieces on the board, so promotions count too
-    const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-    const lead = view.board.reduce((s, p) => s + (p ? (p.c === 'w' ? 1 : -1) * VAL[p.t] : 0), 0);
-    // Player strips above and below the board, each with the pieces that side has captured
-    const toMove = view.turn;
+    const lead = view.board.reduce((s, p) => s + (p ? (p.c === 'w' ? 1 : -1) * PIECE_VAL[p.t] : 0), 0);
     for (const c of ['w', 'b']) {
-      caps[c].sort((a, b) => order.indexOf(a.t) - order.indexOf(b.t));
+      caps[c].sort((a, b) => 'qrbnp'.indexOf(a.t) - 'qrbnp'.indexOf(b.t));
       const ahead = c === 'w' ? lead : -lead, info = playerInfo(c);
-      const turnTag = !review && (historical || !gs.over) ? `<span class="turn${toMove === c ? ' on' : ''}">${toMove === c ? (!historical && thinking && c === aiColor() ? 'Thinking…' : 'To move') : NAMES[c]}</span>` : '';
+      const turnTag = !review && (historical || !gs.over) ? `<span class="turn${view.turn === c ? ' on' : ''}">${view.turn === c ? (!historical && thinking && c === aiColor() ? 'Thinking…' : 'To move') : NAMES[c]}</span>` : '';
       $((c === 'w') !== flipped ? 'plBottom' : 'plTop').innerHTML = avatar(c) +
         `<div class="pinfo"><span class="pname">${esc(info.name)}${info.rating ? `<span class="rating">(${esc(info.rating)})</span>` : ''}</span>` +
         `<span class="captured">${caps[c].map((p) => pieceSVG(p.t, p.c, '')).join('')}${ahead > 0 ? `<span class="lead">+${ahead}</span>` : ''}</span></div>${turnTag}`;
     }
 
-    // Move list, with review variations under the move they branch from
-    const mvEl = $('moves');
     const cur = review ? (review.cur.line < 0 ? review.cur.k - 1 : -2) : (liveView ?? sans.length) - 1;
-    const cell = (k) => {
-      if (k >= sans.length) return '<span></span>';
-      const icon = review && review.cls[k] ? clsIcon(review.cls[k].c) : '';
-      return `<span><span class="mv${k === cur ? ' cur' : ''}" data-k="${k}">${icon}${sans[k]}</span></span>`;
-    };
-    const varRow = (L, li) => {
-      let h = '';
-      L.sans.forEach((s, j) => {
-        const ply = L.start + j;
-        const num = ply % 2 === 0 || j === 0 ? `<span class="vn">${moveNo(ply)}</span>` : '';
-        const icon = L.cls[j] ? clsIcon(L.cls[j].c) : '';
-        const isCur = review.cur.line === li && review.cur.k === j + 1;
-        h += `${num}<span class="mv${isCur ? ' cur' : ''}" data-line="${li}" data-k="${j + 1}">${icon}${s}</span> `;
-      });
-      return `<div class="var">${h}<button class="vdel" data-del="${li}" title="Delete variation">×</button></div>`;
-    };
+    const cell = (k) => (k >= sans.length ? '<span></span>' : `<span><span class="mv${k === cur ? ' cur' : ''}" data-k="${k}">${review?.cls[k] ? clsIcon(review.cls[k].c) : ''}${sans[k]}</span></span>`);
+    const varRow = (L, li) => `<div class="var">${L.sans.map((s, j) => {
+      const ply = L.start + j, num = ply % 2 === 0 || j === 0 ? `<span class="vn">${moveNo(ply)}</span>` : '';
+      return `${num}<span class="mv${review.cur.line === li && review.cur.k === j + 1 ? ' cur' : ''}" data-line="${li}" data-k="${j + 1}">${L.cls[j] ? clsIcon(L.cls[j].c) : ''}${s}</span> `;
+    }).join('')}<button class="vdel" data-del="${li}" title="Delete variation">×</button></div>`;
     let html = sans.length ? '' : '<span class="empty">No moves yet. Make a move on the board.</span>';
     for (let k = 0; k < sans.length; k += 2) {
       html += `<span class="n">${k / 2 + 1}.</span>${cell(k)}${cell(k + 1)}`;
       if (review) review.lines.forEach((L, li) => { if (L.start === k || L.start === k + 1) html += varRow(L, li); });
     }
     if (review) review.lines.forEach((L, li) => { if (L.start >= sans.length + (sans.length % 2)) html += varRow(L, li); });
-    // Scroll the current move into view only when it changes, so re-renders while the review is
-    // still analyzing don't pull the list away from where the user scrolled.
     const curKey = review ? `${review.cur.line}:${review.cur.k}` : String(cur);
-    for (const el of [mvEl, $('rvMoves')]) {
+    for (const el of [$('moves'), $('rvMoves')]) {
       el.innerHTML = html;
       const curEl = el.querySelector('.mv.cur'), box = el.closest('.pane-body');
-      if (curEl && box && box.offsetParent && el.dataset.cur !== curKey) {
+      if (curEl && box?.offsetParent && el.dataset.cur !== curKey) {
         el.dataset.cur = curKey;
         const r = curEl.getBoundingClientRect(), br = box.getBoundingClientRect();
         if (r.top < br.top + 8 || r.bottom > br.bottom - 8) box.scrollTop += r.top - br.top - box.clientHeight / 2;
       }
     }
 
-    $('undo').disabled = !history.length || !!review;
-    $('resign').disabled = !!review || gs.over;
-    levelEl.disabled = !aiColor();
-    $('levelWrap').classList.toggle('off', !aiColor());
+    $('undo').disabled = !history.length || !!review; $('resign').disabled = !!review || gs.over;
+    levelEl.disabled = !aiColor(); $('levelWrap').classList.toggle('off', !aiColor());
     $('side').classList.toggle('off', nextOpponent !== 'bot');
-    $('side').querySelectorAll('button').forEach(b => { b.disabled = nextOpponent !== 'bot'; });
+    $('side').querySelectorAll('button').forEach((b) => { b.disabled = nextOpponent !== 'bot'; });
     setSeg('opponent', nextOpponent); setSeg('side', nextSide);
     $('nextSetup').hidden = nextOpponent === opponent && nextSide === side;
     if (review) renderReview();
-
-    if (!review && gs.over && !endShown) {
-      endShown = true;
-      setTimeout(() => showEnd(gs), 400);
-    }
+    if (!review && gs.over && !endShown) { endShown = true; setTimeout(() => showEnd(gs), 400); }
   }
 
-  const esc = (t) => t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
-  function playerInfo(c) {
-    if (imported) {
-      const n = imported[c === 'w' ? 'White' : 'Black'], elo = imported[c === 'w' ? 'WhiteElo' : 'BlackElo'];
-      return { name: n && n !== '?' ? n : NAMES[c], rating: elo && elo !== '?' ? elo : '' };
-    }
-    if (!aiColor()) return { name: NAMES[c], rating: '' };
-    return c === aiColor() ? { name: 'Computer', rating: String(LEVELS[+levelEl.value].elo) } : { name: 'You', rating: '' };
-  }
-  // A square avatar with a pawn, light for White and dark for Black
-  const avatar = (c) => `<span class="avatar ${c}">${pieceSVG('p', c, '')}</span>`;
-
-  // Load a pasted PGN as the current game and review it, saving it to My games
+  // ---- PGN import, Save to My games, My games library ----
   function importPGN(source) {
-    const errEl = $('pgnError');
-    let parsed;
+    const errEl = $('pgnError'); let parsed;
     try { parsed = E.parsePGN($('pgnInput').value); } catch (e) { errEl.textContent = e.message; errEl.hidden = false; return; }
-    errEl.hidden = true;
-    opponent = 'human';
-    newGame();
-    for (const m of parsed.moves) {
-      sans.push(E.san(game, m)); ucis.push(uciOf(m)); history.push(game);
-      game = E.makeMove(game, m);
-    }
-    imported = parsed.tags;
-    endShown = true;
-    if (source !== 'library') saveGame($('pgnInput').value, parsed, source || 'pgn');
-    else savedId = libraryId;
+    errEl.hidden = true; opponent = 'human'; newGame();
+    for (const m of parsed.moves) { sans.push(E.san(game, m)); ucis.push(uciOf(m)); history.push(game); game = E.makeMove(game, m); }
+    imported = parsed.tags; endShown = true;
+    if (source !== 'library') saveGame($('pgnInput').value, parsed, source || 'pgn'); else savedId = libraryId;
     startReview();
   }
 
-  // The current game (played or imported) as PGN text
   function buildPGN() {
-    const st = gameStatus();
-    const result = st.over ? (st.winner ? (st.winner === 'w' ? '1-0' : '0-1') : '1/2-1/2') : '*';
+    const st = gameStatus(), result = st.over ? (st.winner ? (st.winner === 'w' ? '1-0' : '0-1') : '1/2-1/2') : '*';
     const tags = { ...(imported || {}) };
-    tags.White = imported && imported.White && imported.White !== '?' ? imported.White : playerInfo('w').name;
-    tags.Black = imported && imported.Black && imported.Black !== '?' ? imported.Black : playerInfo('b').name;
-    tags.Result = imported && imported.Result ? imported.Result : result;
-    tags.Date = imported && imported.Date ? imported.Date : new Date().toISOString().slice(0, 10).replace(/-/g, '.');
-    let mt = '';
-    sans.forEach((sn, i) => { if (i % 2 === 0) mt += (i / 2 + 1) + '. '; mt += sn + ' '; });
-    return Object.entries(tags).map(([k, v]) => `[${k} "${String(v).replace(/"/g, '')}"]`).join('\n')
-      + '\n\n' + mt.trim() + ' ' + tags.Result;
+    tags.White = imported?.White && imported.White !== '?' ? imported.White : playerInfo('w').name;
+    tags.Black = imported?.Black && imported.Black !== '?' ? imported.Black : playerInfo('b').name;
+    tags.Result = imported?.Result ? imported.Result : result;
+    tags.Date = imported?.Date ? imported.Date : new Date().toISOString().slice(0, 10).replace(/-/g, '.');
+    const mt = sans.reduce((s, sn, i) => s + (i % 2 === 0 ? (i / 2 + 1) + '. ' : '') + sn + ' ', '').trim();
+    return Object.entries(tags).map(([k, v]) => `[${k} "${String(v).replace(/"/g, '')}"]`).join('\n') + '\n\n' + mt + ' ' + tags.Result;
   }
+
   const ICON_REVIEW = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
   const ICON_DELETE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
   const defaultName = (white, black) => (white + ' – ' + black).slice(0, 25);
+  const newId = () => 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const gameRecord = (id, pgn, parsed, source, name) => ({
+    id, savedAt: Date.now(), pgn, name: name || defaultName(parsed.tags.White || 'White', parsed.tags.Black || 'Black'),
+    white: parsed.tags.White || 'White', black: parsed.tags.Black || 'Black', result: parsed.tags.Result || '*', moves: parsed.moves.length, source,
+  });
 
-  // Save to My games under a name of the player's choosing (up to 25 characters)
   $('savePgn').onclick = async () => {
-    const bar = $('saveBar');
-    if (!bar.hidden) { bar.hidden = true; return; }
+    const bar = $('saveBar'); if (!bar.hidden) { bar.hidden = true; return; }
     let name = defaultName(playerInfo('w').name, playerInfo('b').name);
-    if (savedId) { try { const rec = await GameDB.get(savedId); if (rec) name = rec.name || defaultName(rec.white, rec.black); } catch (e) { /* new record */ } }
-    $('saveName').value = name;
-    bar.hidden = false;
-    $('saveName').focus(); $('saveName').select();
+    if (savedId) try { const rec = await GameDB.get(savedId); if (rec) name = rec.name || defaultName(rec.white, rec.black); } catch (e) {}
+    $('saveName').value = name; bar.hidden = false; $('saveName').focus(); $('saveName').select();
   };
   $('saveCancel').onclick = () => { $('saveBar').hidden = true; };
   $('saveBar').onsubmit = async (e) => {
@@ -1706,92 +1295,57 @@
     if (!name) { $('saveName').focus(); return; }
     try {
       const rec = savedId ? await GameDB.get(savedId) : null;
-      if (rec) {
-        rec.name = name;
-        await GameDB.save(rec);
-      } else {
+      if (rec) { rec.name = name; await GameDB.save(rec); }
+      else {
         const pgn = buildPGN(), parsed = E.parsePGN(pgn);
         savedId = newId();
         await GameDB.save(gameRecord(savedId, pgn, parsed, imported ? 'pgn' : 'played', name));
       }
-      $('saveBar').hidden = true;
-      $('importSaveNotice').hidden = true;
+      $('saveBar').hidden = $('importSaveNotice').hidden = true;
       renderGames();
     } catch (err) {
       $('saveName').setCustomValidity('Could not save: ' + (err.message || 'browser storage unavailable'));
-      $('saveName').reportValidity();
-      $('saveName').setCustomValidity('');
+      $('saveName').reportValidity(); $('saveName').setCustomValidity('');
     }
   };
 
-  // ---- Import: My games (IndexedDB, browser-only) ----
-  let libraryId = null;
-  const newId = () => 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  function gameRecord(id, pgn, parsed, source, name) {
-    const tags = parsed.tags, white = tags.White || 'White', black = tags.Black || 'Black';
-    return {
-      id, savedAt: Date.now(), pgn, name: name || defaultName(white, black),
-      white, black, result: tags.Result || '*', moves: parsed.moves.length, source,
-    };
-  }
   async function saveGame(pgn, parsed, source) {
-    // Re-reviewing the same game (twice, or after loading it from the list) doesn't save a copy.
     const retry = $('retryImportSave');
-    retry.hidden = true;
-    $('savePgn').disabled = true;
-    $('importSaveNotice').hidden = true;
+    retry.hidden = $('importSaveNotice').hidden = true; $('savePgn').disabled = true;
     try {
-      const rows = await GameDB.list();
-      const dup = rows.find((r) => r.pgn.trim() === pgn.trim());
+      const dup = (await GameDB.list()).find((r) => r.pgn.trim() === pgn.trim());
       const id = dup ? dup.id : newId();
       if (!dup) {
         await GameDB.save(gameRecord(id, pgn, parsed, source));
-        // save() resolves on the put request. A subsequent read verifies the committed record.
         if (!await GameDB.get(id)) throw new Error('Save did not persist');
       }
       if (imported !== parsed.tags) return;
-      savedId = id;
-      $('importSaveMessage').textContent = 'Game saved under My games.';
-      renderGames();
+      savedId = id; $('importSaveMessage').textContent = 'Game saved under My games.'; renderGames();
     } catch (e) {
       if (imported !== parsed.tags) return;
       $('importSaveMessage').textContent = 'Game opened. Couldn’t save it on this device.';
-      retry.onclick = () => saveGame(pgn, parsed, source);
-      retry.hidden = false;
+      retry.onclick = () => saveGame(pgn, parsed, source); retry.hidden = false;
     }
-    $('savePgn').disabled = false;
-    $('importSaveNotice').hidden = false;
+    $('savePgn').disabled = $('importSaveNotice').hidden = false;
   }
+
   const fmtWhen = (t) => new Date(t).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   async function renderGames() {
-    const el = $('gamesList');
-    let rows;
+    const el = $('gamesList'); let rows;
     try { rows = await GameDB.list(); } catch (e) { return; }
     if ($('gamesSort').value === 'old') rows.reverse();
     if (!rows.length) { el.innerHTML = '<p class="hint" style="margin:0">No saved games yet.</p>'; return; }
-    el.innerHTML = rows.map((r) => `<div class="game" data-id="${r.id}">
-      <div class="g-main"><b>${esc(r.name || defaultName(r.white, r.black))}</b>
-      <span>${fmtWhen(r.savedAt)} · ${esc(r.white)} – ${esc(r.black)} · ${esc(r.result)} · ${Math.ceil(r.moves / 2)} moves</span></div>
-      <div class="g-btns"><button data-a="go" title="Review" aria-label="Review">${ICON_REVIEW}</button>
-      <button class="danger" data-a="del" title="Delete" aria-label="Delete">${ICON_DELETE}</button></div></div>`).join('');
+    el.innerHTML = rows.map((r) => `<div class="game" data-id="${r.id}"><div class="g-main"><b>${esc(r.name || defaultName(r.white, r.black))}</b><span>${fmtWhen(r.savedAt)} · ${esc(r.white)} – ${esc(r.black)} · ${esc(r.result)} · ${Math.ceil(r.moves / 2)} moves</span></div><div class="g-btns"><button data-a="go" title="Review" aria-label="Review">${ICON_REVIEW}</button><button class="danger" data-a="del" title="Delete" aria-label="Delete">${ICON_DELETE}</button></div></div>`).join('');
   }
   $('gamesSort').onchange = renderGames;
   $('gamesList').addEventListener('click', async (e) => {
     const b = e.target.closest('button'), row = e.target.closest('.game');
     if (!b || !row) return;
     const rec = await GameDB.get(row.dataset.id);
-    if (!rec) { renderGames(); return; }
-    const a = b.dataset.a;
-    if (a === 'go') {
-      $('pgnInput').value = rec.pgn;
-      libraryId = rec.id;
-      importPGN('library');
-    } else if (a === 'del') {
-      if (!b.classList.contains('armed')) {
-        b.classList.add('armed'); b.title = 'Click again to delete';
-        setTimeout(() => { b.classList.remove('armed'); b.title = 'Delete'; }, 3000);
-        return;
-      }
+    if (!rec) return renderGames();
+    if (b.dataset.a === 'go') { $('pgnInput').value = rec.pgn; libraryId = rec.id; importPGN('library'); }
+    else if (b.dataset.a === 'del') {
+      if (!b.classList.contains('armed')) { b.classList.add('armed'); b.title = 'Click again to delete'; setTimeout(() => { b.classList.remove('armed'); b.title = 'Delete'; }, 3000); return; }
       await GameDB.del(rec.id);
       if (savedId === rec.id) savedId = null;
       renderGames();
@@ -1799,81 +1353,49 @@
   });
 
   function arrowSVG(from, to, color = 'rgba(129,182,76,.85)', cls = '') {
-    const xy = (i) => { const v = flipped ? 63 - i : i; return [(v % 8) + 0.5, Math.floor(v / 8) + 0.5]; };
-    const [x1, y1] = xy(from), [x2, y2] = xy(to);
-    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+    const xy = (i) => { const v = flipped ? 63 - i : i; return [(v & 7) + 0.5, (v >> 3) + 0.5]; };
+    const [x1, y1] = xy(from), [x2, y2] = xy(to), dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
     const hx = x2 - ux * 0.38, hy = y2 - uy * 0.38, w = 0.11, hw = 0.26;
-    const pts = [
-      [x1 + uy * w, y1 - ux * w], [hx + uy * w, hy - ux * w], [hx + uy * hw, hy - ux * hw], [x2, y2],
-      [hx - uy * hw, hy + ux * hw], [hx - uy * w, hy + ux * w], [x1 - uy * w, y1 + ux * w],
-    ].map((p) => p.map((n) => n.toFixed(3)).join(',')).join(' ');
+    const pts = [[x1 + uy * w, y1 - ux * w], [hx + uy * w, hy - ux * w], [hx + uy * hw, hy - ux * hw], [x2, y2], [hx - uy * hw, hy + ux * hw], [hx - uy * w, hy + ux * w], [x1 - uy * w, y1 + ux * w]].map((p) => p.map((n) => n.toFixed(3)).join(',')).join(' ');
     return `<svg class="arrows ${cls}" viewBox="0 0 8 8" preserveAspectRatio="none"><polygon points="${pts}" fill="${color}"/></svg>`;
   }
 
-  function drawReason(r) {
-    return { stalemate: 'stalemate', fifty: 'the 50-move rule', repetition: 'threefold repetition', material: 'insufficient material' }[r];
-  }
-  function showEnd(st) {
-    $('endTitle').textContent = st.winner ? `${NAMES[st.winner]} wins!` : 'Draw';
-    $('endText').textContent = st.result === 'checkmate' ? 'By checkmate.' : st.result === 'resign' ? 'By resignation.' : `By ${drawReason(st.result)}.`;
-    $('endModal').classList.add('open');
-  }
-
-  $('newGame').onclick = startConfiguredGame;
-  $('endNew').onclick = startConfiguredGame;
+  // ---- Controls ----
+  $('newGame').onclick = $('endNew').onclick = startConfiguredGame;
   $('endClose').onclick = () => closeModal('endModal');
   $('endReview').onclick = startReview;
   $('returnLive').onclick = () => liveGoto(sans.length);
   $('exitReview').onclick = exitReview;
-  document.querySelectorAll('.tab').forEach((t) => {
-    t.onclick = () => t.dataset.tab === 'review' && !review ? startReview() : setTab(t.dataset.tab);
-  });
+  document.querySelectorAll('.tab').forEach((t) => { t.onclick = () => (t.dataset.tab === 'review' && !review ? startReview() : (tab = t.dataset.tab, render())); });
   $('startSteps').onclick = () => { review.view = 'steps'; if (review.cur.line < 0 && review.cur.k === positions().length - 1) review.cur = { line: -1, k: 0 }; render(); };
   $('rvBack').onclick = () => { review.view = 'summary'; render(); };
   $('pgnReview').onclick = () => importPGN('pgn');
   $('deepReview').onclick = () => startReview(true);
-  $('undo').onclick = undo;
-  $('resign').onclick = resign;
+  $('undo').onclick = undo; $('resign').onclick = resign;
   $('flip').onclick = () => { flipped = !flipped; render(); };
   bindSeg('opponent', (v) => {
     if (v === nextOpponent) return;
     nextOpponent = v;
     if (!history.length) return startConfiguredGame();
     if (review || imported || gameStatus().over) return render();
-    // Mid-game the switch takes effect at once: the bot takes over the side to move
-    // (play an opening by hand, then let the bot continue), or a player takes over both sides.
-    cancelEngine();
-    thinking = false; selected = null; pendingPromo = null; closeModal('promoModal');
+    cancelEngine(); thinking = false; selected = pendingPromo = null; closeModal('promoModal');
     opponent = v;
     if (v === 'bot') { myColor = other(game.turn); flipped = myColor === 'b'; }
-    render();
-    maybeAI();
+    render(); maybeAI();
   });
-  bindSeg('side', (v) => {
-    if (v === nextSide && v !== 'random') return;
-    nextSide = v;
-    if (history.length) render(); else startConfiguredGame();
-  });
+  bindSeg('side', (v) => { if (v === nextSide && v !== 'random') return; nextSide = v; history.length ? render() : startConfiguredGame(); });
   levelEl.oninput = showLevel;
   levelEl.onchange = () => { if (!history.length) newGame(); };
-  $('navFirst').onclick = () => goto(-1, 0);
-  $('navPrev').onclick = () => step(-1);
-  $('navNext').onclick = () => step(1);
-  $('navLast').onclick = () => goto(-1, positions().length - 1);
+  $('navFirst').onclick = () => goto(-1, 0); $('navPrev').onclick = () => step(-1);
+  $('navNext').onclick = () => step(1); $('navLast').onclick = () => goto(-1, positions().length - 1);
   const onMovesClick = (e) => {
     if (!review) { const el = e.target.closest('.mv'); if (el) liveGoto(+el.dataset.k + 1); return; }
-    const del = e.target.closest('.vdel');
-    if (del) return deleteLine(+del.dataset.del);
-    const el = e.target.closest('.mv');
-    if (!el) return;
-    if (el.dataset.line !== undefined) goto(+el.dataset.line, +el.dataset.k);
-    else goto(-1, +el.dataset.k + 1);
+    const del = e.target.closest('.vdel'); if (del) return deleteLine(+del.dataset.del);
+    const el = e.target.closest('.mv'); if (el) goto(el.dataset.line !== undefined ? +el.dataset.line : -1, el.dataset.line !== undefined ? +el.dataset.k : +el.dataset.k + 1);
   };
-  $('moves').addEventListener('click', onMovesClick);
-  $('rvMoves').addEventListener('click', onMovesClick);
+  $('moves').addEventListener('click', onMovesClick); $('rvMoves').addEventListener('click', onMovesClick);
   for (const id of ['graph', 'graph2']) $(id).addEventListener('click', (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    review.view = 'steps';
+    const r = e.currentTarget.getBoundingClientRect(); review.view = 'steps';
     goto(-1, Math.round(((e.clientX - r.left) / r.width) * (positions().length - 1)));
   });
   document.addEventListener('keydown', (e) => {
@@ -1884,8 +1406,7 @@
     e.preventDefault();
   });
 
-  newGame();
-  renderGames();
+  newGame(); renderGames();
 })();
 </script>
 </body>
